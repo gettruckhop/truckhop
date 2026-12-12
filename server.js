@@ -71,7 +71,7 @@ function setupProgress(truck,cfg){
 // Operator PINs: sha256(truckId:pin). Seeded demo PINs — CHANGE before any real
 // merchant uses this. Auto-seed if file missing (e.g. fresh Render disk).
 const pinHash=(truckId,pin)=>crypto.createHash('sha256').update(truckId+':'+pin).digest('hex');
-const SEED_PINS={'crab-trap':{owner:'7319',crew:'2468'},'la-cocina':{owner:'9154',crew:'1357'},'formula-1':{owner:'6476',crew:'7675'},'chick-n-headz':{owner:'5284',crew:'9147'},'don-leon':{owner:'4827',crew:'6193'}};
+const SEED_PINS={'crab-trap':{owner:'7319',crew:'2468'},'la-cocina':{owner:'9154',crew:'1357'},'formula-1':{owner:'6476',crew:'7675'},'chick-n-headz':{owner:'5284',crew:'9147'},'don-leon':{owner:'4827',crew:'6193'},'jamaica-mike':{owner:'7351',crew:'1948'}};
 let operators=null;
 try{operators=JSON.parse(fs.readFileSync(OPERF,'utf8'))}catch(e){}
 if(!operators||!operators.trucks){

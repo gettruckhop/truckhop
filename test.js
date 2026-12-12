@@ -4,7 +4,7 @@ async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.js
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
  const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('5 live, 5 coming soon',trucks.data.trucks.filter(t=>t.live).length===5);
+ ok('6 live, 4 coming soon',trucks.data.trucks.filter(t=>t.live).length===6);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -27,7 +27,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const crossPause=await post('/api/pause',{truckId:'crab-trap',paused:true},cocinaOwner.data.token);
  ok('cross-truck pause blocked (403)',crossPause.status===403);
  // --- Orders (guest public, operator scoped) ---
- const soon=await post('/api/orders',{truckId:'smokin-q',name:'X',idempotencyKey:'t-soon',items:[{name:'x',qty:1}]});
+ const soon=await post('/api/orders',{truckId:'stack-roll',name:'X',idempotencyKey:'t-soon',items:[{name:'x',qty:1}]});
  ok('coming-soon cannot order',soon.status===403);
  const key='test-'+Date.now();
  const order=await post('/api/orders',{truckId:'la-cocina',name:'Vision QA',payMode:'sandbox-card',idempotencyKey:key,items:[{name:'Al Pastor Tacos (3)',qty:1},{name:'Agua Fresca',qty:1}]});
@@ -190,6 +190,45 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    &&dlOrder.data.order.items[0].cat==='Quesabirria');
  const dlCross=await j('/api/orders?truck=don-leon',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
  ok('cross-truck into Don Leon queue blocked (403)',dlCross.status===403);
+
+ // --- Jamaica Mike Cuisine (Dec 12, 2026) ---
+ const jm=trucks.data.trucks.find(t=>t.id==='jamaica-mike');
+ ok('Jamaica Mike live, Forney address/phone/rating, EN default, both pay',
+   !!jm&&jm.live===true&&jm.address==='7200 FM 741, Forney, TX 75126'
+   &&jm.phone==='(325) 829-7590'&&jm.rating==='3.8'&&jm.reviews===90
+   &&!jm.defaultLang&&jm.paymentMode==='both');
+ ok('Jamaica Mike categories',JSON.stringify(jm.categories)
+   ===JSON.stringify(['Most Ordered','Mains','Done to Order','Sides','Drinks']));
+ const jp=n=>jm.menu.find(m=>m.name===n)?.price;
+ ok('Jamaica Mike DoorDash prices',jp('Jamaican Beef Patty')===5&&jp('Oxtails')===30
+   &&jp('Jerk Chicken')===22.50&&jp('Fry Plantain')===5&&jp('Coco Bread')===5
+   &&jp('Homemade Lemonade')===4&&jp('Fry Dumpling')===4&&jp('Cabbage')===5
+   &&jp('Smoked Turkey Leg')===15&&jp('Callaloo Dinner')===23
+   &&jp('Escovitch Fried Snapper')===32&&jp('Ackee Dinner')===23);
+ ok('Jamaica Mike Ask items price null', ['Curry Goat','Curry Chicken','Brown Stew Chicken','Jerk Pork','Sorrel']
+   .every(n=>jm.menu.find(m=>m.name===n)?.price===null));
+ ok('Jamaica Mike featured = oxtails/jerk/patty/turkey',
+   JSON.stringify(jm.menu.filter(m=>m.featured).map(m=>m.name).sort())
+   ===JSON.stringify(['Jamaican Beef Patty','Jerk Chicken','Oxtails','Smoked Turkey Leg']));
+ ok('Jamaica Mike hours Tue-Sun 11-8, Mon closed',
+   JSON.stringify(jm.hoursByDay)===JSON.stringify([[11,20],null,[11,20],[11,20],[11,20],[11,20],[11,20]]));
+ ok('Jamaica Mike unique keys, every item cat/desc/label',
+   new Set(jm.menu.map(m=>m.name)).size===jm.menu.length
+   &&jm.menu.every(m=>m.cat&&m.desc&&m.label));
+ const jmOwner=await post('/api/operator/signin',{truckId:'jamaica-mike',pin:'7351'});
+ ok('Jamaica Mike owner PIN sign-in (seed-merged)',jmOwner.status===200&&jmOwner.data.role==='owner');
+ const jmCrew=await post('/api/operator/signin',{truckId:'jamaica-mike',pin:'1948'});
+ ok('Jamaica Mike crew PIN sign-in',jmCrew.status===200&&jmCrew.data.role==='crew');
+ const jmOrder=await post('/api/orders',{truckId:'jamaica-mike',name:'JM QA',payMode:'pay-at-pickup',
+   idempotencyKey:'test-jm-'+Date.now(),items:[{name:'Oxtails',qty:1},{name:'Jamaican Beef Patty',qty:1}]});
+ ok('Jamaica Mike pay-at-pickup order, server pricing ($30+$5)',
+   jmOrder.status===201&&jmOrder.data.order.subtotal===35
+   &&jmOrder.data.order.payment.status==='due-at-pickup');
+ const jmAsk=await post('/api/orders',{truckId:'jamaica-mike',name:'JM QA',payMode:'pay-at-pickup',
+   idempotencyKey:'test-jmask-'+Date.now(),items:[{name:'Curry Goat',qty:1}]});
+ ok('Jamaica Mike Ask item order rejected (400)',jmAsk.status===400&&/ask the truck/.test(jmAsk.data.error));
+ const jmCross=await j('/api/orders?truck=jamaica-mike',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
+ ok('cross-truck into Jamaica Mike queue blocked (403)',jmCross.status===403);
 
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
