@@ -18,9 +18,14 @@ function save(){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(db,null,1)
 // Shift state: sold-out items + closed intake per truck.
 // Owner state: menu price overrides + storefront template + truck config
 // (profile/schedule/ordering/payments/team/notifications) per truck.
-let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{}};
-try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
-state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};state.config=state.config||{};
+let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{}};
+try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};state.config=state.config||{};state.customItems=state.customItems||{};
+// Owner-added menu items (Add Item + photo enhance): persisted in state,
+// photos on the persistent disk under data/img/, served /img-custom/.
+const IMGDIR=path.join(DATADIR,'img');fs.mkdirSync(IMGDIR,{recursive:true});
+const customOf=truck=>state.customItems[truck.id]||[];
+const menuOf=truck=>[...truck.menu,...customOf(truck)];
 const TEMPLATES=['classic','bold','minimal'];
 const priceOf=(truck,item)=>{const o=(state.priceOverrides[truck.id]||{})[item.name];
   return typeof o==='number'?o:item.price};
@@ -121,7 +126,9 @@ const pubTruck=t=>{const cfg=configOf(t);return{...t,
   minimumOrder:cfg.ordering.minimumOrder,pickupWindowMinutes:cfg.schedule.pickupWindowMinutes,
   paused:!!db.paused[t.id],closed:!!state.closed[t.id],soldOut:state.soldOut[t.id]||[],
   template:TEMPLATES.includes(state.templates[t.id])?state.templates[t.id]:'classic',
-  menu:t.menu.map(m=>({...m,price:priceOf(t,m),
+  categories:[...(t.categories||[]),
+    ...[...new Set(customOf(t).map(m=>m.cat))].filter(c=>c&&!(t.categories||[]).includes(c))],
+  menu:menuOf(t).map(m=>({...m,price:priceOf(t,m),
     priceOverridden:typeof (state.priceOverrides[t.id]||{})[m.name]==='number'}))}};
 // Sales day boundaries in America/Chicago (truck-local), as YYYY-MM-DD keys.
 const chiDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'America/Chicago'});
@@ -291,7 +298,7 @@ const server=http.createServer(async(req,res)=>{
   if(p==='/api/operator/menu-price'&&req.method==='PATCH'){
     const s=requireOp(req,res,null,'owner');if(!s)return;
     const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
-    const item=truck.menu.find(m=>m.name===b.item);
+    const item=menuOf(truck).find(m=>m.name===b.item);
     if(!item) return send(res,400,{error:'item not on menu'});
     state.priceOverrides[s.truckId]=state.priceOverrides[s.truckId]||{};
     if(b.price===null){delete state.priceOverrides[s.truckId][b.item]}
@@ -312,10 +319,55 @@ const server=http.createServer(async(req,res)=>{
     audit('template',{truckId:s.truckId,role:s.role,template:b.template});
     return send(res,200,{ok:true,template:b.template});
   }
+  if(p==='/api/operator/menu-item'&&req.method==='POST'){ // owner adds item (+enhanced photo)
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
+    const name=String(b.name||'').trim().slice(0,60);
+    if(!name) return send(res,400,{error:'item name required',errorEs:'Se requiere el nombre del artículo'});
+    const price=+b.price;
+    if(!(price>0&&price<=1000)) return send(res,400,{error:'price must be $0.01–$1000',errorEs:'El precio debe ser $0.01–$1000'});
+    const cat=String(b.category||'Mains').trim().slice(0,40)||'Mains';
+    const desc=String(b.desc||'').trim().slice(0,200);
+    // Unique key per truck: suffix duplicates, display label stays as typed.
+    const taken=new Set(menuOf(truck).map(m=>m.name));
+    let key=name,n=2;while(taken.has(key))key=`${name} (${n++})`;
+    let img=null;
+    if(b.imgDataUrl){
+      const m=String(b.imgDataUrl).match(/^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/);
+      if(!m) return send(res,400,{error:'photo must be a JPEG/PNG/WebP image',errorEs:'La foto debe ser JPEG/PNG/WebP'});
+      const buf=Buffer.from(m[2],'base64');
+      if(buf.length>600*1024) return send(res,400,{error:'photo too large (max 600KB after enhance)',errorEs:'Foto demasiado grande (máx. 600KB)'});
+      const slug=(s.truckId+'-'+name.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,40)
+        +'-'+crypto.randomBytes(3).toString('hex'))+'.jpg';
+      fs.writeFileSync(path.join(IMGDIR,slug),buf);
+      img='/img-custom/'+slug;
+    }
+    const item={name:key,label:name,desc,price:+price.toFixed(2),cat,img,
+      featured:!!b.featured,most:!!b.featured,custom:true,createdAt:new Date().toISOString()};
+    state.customItems[s.truckId]=[...customOf(truck),item];saveState();broadcastState(s.truckId);
+    audit('menu_item_add',{truckId:s.truckId,role:s.role,item:key,cat,price:item.price,hasPhoto:!!img});
+    return send(res,201,{ok:true,item:{...item,price:priceOf(truck,item)}});
+  }
+  if(p==='/api/operator/menu-item'&&req.method==='DELETE'){ // owner deletes custom item only
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
+    const itemName=b.item||u.searchParams.get('item');
+    const item=customOf(truck).find(m=>m.name===itemName);
+    if(!item) return send(res,404,{error:'custom item not found (built-in items cannot be deleted)',
+      errorEs:'Artículo personalizado no encontrado'});
+    state.customItems[s.truckId]=customOf(truck).filter(m=>m.name!==itemName);
+    state.soldOut[s.truckId]=(state.soldOut[s.truckId]||[]).filter(n=>n!==itemName);
+    if(state.priceOverrides[s.truckId])delete state.priceOverrides[s.truckId][itemName];
+    if(item.img&&item.img.startsWith('/img-custom/'))
+      try{fs.unlinkSync(path.join(IMGDIR,path.basename(item.img)))}catch(e){}
+    saveState();broadcastState(s.truckId);
+    audit('menu_item_delete',{truckId:s.truckId,role:s.role,item:itemName});
+    return send(res,200,{ok:true,deleted:itemName});
+  }
   if(p==='/api/operator/soldout'&&req.method==='POST'){
     const s=requireOp(req,res);if(!s)return;
     const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
-    if(!truck.menu.find(m=>m.name===b.item)) return send(res,400,{error:'item not on menu'});
+    if(!menuOf(truck).find(m=>m.name===b.item)) return send(res,400,{error:'item not on menu'});
     const list=new Set(state.soldOut[s.truckId]||[]);
     b.soldOut?list.add(b.item):list.delete(b.item);
     state.soldOut[s.truckId]=[...list];saveState();broadcastState(s.truckId);
@@ -356,7 +408,7 @@ const server=http.createServer(async(req,res)=>{
     const soldOut=new Set(state.soldOut[truck.id]||[]);
     let subtotal=0;const items=[];
     for(const it of (b.items||[])){
-      const m=truck.menu.find(m=>m.name===it.name);
+      const m=menuOf(truck).find(m=>m.name===it.name);
       if(!m||!(it.qty>0&&it.qty<=50)) return send(res,400,{error:'invalid item '+it.name});
       if(soldOut.has(m.name)) return send(res,400,{error:m.name+' is sold out',errorEs:m.name+' está agotado'});
       const price=priceOf(truck,m); // owner override wins over menu list price
@@ -424,6 +476,14 @@ const server=http.createServer(async(req,res)=>{
     await body(req);return send(res,200,{received:true,note:'sandbox ack — signature verification required before live'});
   }
   if(p==='/api/health') return send(res,200,{ok:true,build:BUILD,orders:db.orders.length});
+  if(p.startsWith('/img-custom/')){ // owner-uploaded item photos (persistent disk)
+    const fn=path.basename(p);
+    if(!/^[\w-]+\.(jpg|png|webp)$/.test(fn)){res.writeHead(404);return res.end('not found')}
+    const fp2=path.join(IMGDIR,fn);
+    if(!fs.existsSync(fp2)){res.writeHead(404);return res.end('not found')}
+    res.writeHead(200,{'Content-Type':'image/jpeg','Cache-Control':'public, max-age=86400'});
+    return res.end(fs.readFileSync(fp2));
+  }
   // static (index, privacy.html, terms.html, logo)
   const file=p==='/'?'index.html':p.slice(1);
   const fp=path.join(__dirname,'public',file);

@@ -185,6 +185,52 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const pinRestore=await post('/api/operator/pin',{role:'crew',newPin:'1357'},cocinaOwner.data.token);
  const restoredPin=await post('/api/operator/signin',{truckId:'la-cocina',pin:'1357'});
  ok('crew PIN restored to demo',pinRestore.status===200&&restoredPin.status===200);
+ // --- Add item + photo enhance (Dec 12, 2026) ---
+ const tinyJpeg='data:image/jpeg;base64,/9j/4AAQSkZJRgABAQEASABIAAD/2wBDAP//////////////////////////////////////////////////////////////////////////////////////2wBDAf//////////////////////////////////////////////////////////////////////////////////////wAARCAABAAEDASIAAhEBAxEB/8QAFAABAAAAAAAAAAAAAAAAAAAACf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/xAAUAQEAAAAAAAAAAAAAAAAAAAAA/8QAFBEBAAAAAAAAAAAAAAAAAAAAAP/aAAwDAQACEQMRAD8AvwH/2Q==';
+ const del=(p,body,token)=>j(p,{method:'DELETE',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ const addCrew=await post('/api/operator/menu-item',{name:'Crew Item',price:5},cocinaCrew.data.token);
+ ok('crew cannot add item (403)',addCrew.status===403);
+ const delCrew=await del('/api/operator/menu-item',{item:'Elote'},cocinaCrew.data.token);
+ ok('crew cannot delete item (403)',delCrew.status===403);
+ const addBadPrice=await post('/api/operator/menu-item',{name:'Bad Price',price:0},cocinaOwner.data.token);
+ ok('add item invalid price rejected (400)',addBadPrice.status===400);
+ const addBig=await post('/api/operator/menu-item',{name:'Big Photo',price:5,
+   imgDataUrl:'data:image/jpeg;base64,'+'A'.repeat(900000)},cocinaOwner.data.token);
+ ok('oversize photo rejected (400)',addBig.status===400&&/too large/.test(addBig.data.error));
+ const addItem=await post('/api/operator/menu-item',{name:'QA Special Tacos',desc:'Test special, salsa verde',
+   price:9.50,category:'Specials',featured:true,imgDataUrl:tinyJpeg},cocinaOwner.data.token);
+ ok('owner adds custom item with photo (201)',addItem.status===201&&addItem.data.item.custom===true
+   &&addItem.data.item.img.startsWith('/img-custom/')&&addItem.data.item.cat==='Specials');
+ const trucks8=await j('/api/trucks'),cocina8=trucks8.data.trucks.find(t=>t.id==='la-cocina');
+ const qaItem=cocina8.menu.find(m=>m.name==='QA Special Tacos');
+ ok('custom item in customer menu + new category + featured',!!qaItem&&qaItem.price===9.50
+   &&qaItem.featured===true&&cocina8.categories.includes('Specials'));
+ const imgRes=await fetch(B+qaItem.img);
+ ok('custom photo served /img-custom (200)',imgRes.status===200);
+ const qaOrder=await post('/api/orders',{truckId:'la-cocina',name:'AddItem QA',idempotencyKey:'test-additem-'+Date.now(),
+   items:[{name:'QA Special Tacos',qty:2}]});
+ ok('order custom item, server pricing ($9.50x2)',qaOrder.status===201&&qaOrder.data.order.subtotal===19);
+ const addDup=await post('/api/operator/menu-item',{name:'QA Special Tacos',price:11,category:'Specials'},cocinaOwner.data.token);
+ ok('duplicate name suffixed, label kept',addDup.status===201&&addDup.data.item.name==='QA Special Tacos (2)'
+   &&addDup.data.item.label==='QA Special Tacos');
+ const qaPrice=await patch('/api/operator/menu-price',{item:'QA Special Tacos',price:10.50},cocinaOwner.data.token);
+ const trucks9=await j('/api/trucks');
+ ok('price edit works on custom item',qaPrice.status===200
+   &&trucks9.data.trucks.find(t=>t.id==='la-cocina').menu.find(m=>m.name==='QA Special Tacos').price===10.50);
+ const qaSo=await post('/api/operator/soldout',{item:'QA Special Tacos',soldOut:true},cocinaCrew.data.token);
+ const qaSoOrder=await post('/api/orders',{truckId:'la-cocina',name:'X',idempotencyKey:'test-addso-'+Date.now(),
+   items:[{name:'QA Special Tacos',qty:1}]});
+ ok('sold-out works on custom item',qaSo.status===200&&qaSoOrder.status===400);
+ await post('/api/operator/soldout',{item:'QA Special Tacos',soldOut:false},cocinaCrew.data.token);
+ const delBuiltin=await del('/api/operator/menu-item',{item:'Elote'},cocinaOwner.data.token);
+ ok('built-in item cannot be deleted (404)',delBuiltin.status===404);
+ const delDup=await del('/api/operator/menu-item',{item:'QA Special Tacos (2)'},cocinaOwner.data.token);
+ const delMain=await del('/api/operator/menu-item',{item:'QA Special Tacos'},cocinaOwner.data.token);
+ const trucks10=await j('/api/trucks');
+ ok('delete custom items, gone from customer menu',delDup.status===200&&delMain.status===200
+   &&!trucks10.data.trucks.find(t=>t.id==='la-cocina').menu.some(m=>m.name.startsWith('QA Special')));
+ const imgGone=await fetch(B+qaItem.img);
+ ok('deleted item photo removed (404)',imgGone.status===404);
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
