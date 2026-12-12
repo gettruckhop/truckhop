@@ -39,7 +39,7 @@ function defaultConfig(truck){return{
   schedule:{address:truck.address||truck.location||'',hoursText:truck.hours||'',
     hoursByDayText:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>{
       const h=truck.hoursByDay&&truck.hoursByDay[i];
-      const f=x=>((x%12)||12)+':00 '+(x>=12?'PM':'AM');
+      const f=x=>{const h=Math.floor(x),m=Math.round((x-h)*60);return ((h%12)||12)+':'+String(m).padStart(2,'0')+' '+(h>=12?'PM':'AM')};
       return h?`${d} ${f(h[0])}–${f(h[1])}`:`${d} Closed`}).join('\n'),
     prepMinutes:truck.prep||15,pickupWindowMinutes:15},
   ordering:{paymentMode:PAYMENT_MODES.includes(truck.paymentMode)?truck.paymentMode:'prepay',
@@ -71,7 +71,7 @@ function setupProgress(truck,cfg){
 // Operator PINs: sha256(truckId:pin). Seeded demo PINs — CHANGE before any real
 // merchant uses this. Auto-seed if file missing (e.g. fresh Render disk).
 const pinHash=(truckId,pin)=>crypto.createHash('sha256').update(truckId+':'+pin).digest('hex');
-const SEED_PINS={'crab-trap':{owner:'7319',crew:'2468'},'la-cocina':{owner:'9154',crew:'1357'}};
+const SEED_PINS={'crab-trap':{owner:'7319',crew:'2468'},'la-cocina':{owner:'9154',crew:'1357'},'formula-1':{owner:'6476',crew:'7675'}};
 let operators=null;
 try{operators=JSON.parse(fs.readFileSync(OPERF,'utf8'))}catch(e){}
 if(!operators||!operators.trucks){
@@ -80,6 +80,10 @@ if(!operators||!operators.trucks){
     operators.trucks[id]={ownerPinHash:pinHash(id,p.owner),crewPinHash:pinHash(id,p.crew)};
   fs.writeFileSync(OPERF,JSON.stringify(operators,null,1));
 }
+{let seeded=false;
+ for(const [id,p] of Object.entries(SEED_PINS))
+   if(!operators.trucks[id]){operators.trucks[id]={ownerPinHash:pinHash(id,p.owner),crewPinHash:pinHash(id,p.crew)};seeded=true}
+ if(seeded)fs.writeFileSync(OPERF,JSON.stringify(operators,null,1));}
 const sessions=new Map(); // token -> {truckId,role,exp}
 const SESSION_MS=12*60*60*1000;
 function audit(ev,detail){try{fs.appendFileSync(AUDITF,JSON.stringify({at:new Date().toISOString(),ev,...detail})+'\n')}catch(e){}}
@@ -412,6 +416,7 @@ const server=http.createServer(async(req,res)=>{
       if(!m||!(it.qty>0&&it.qty<=50)) return send(res,400,{error:'invalid item '+it.name});
       if(soldOut.has(m.name)) return send(res,400,{error:m.name+' is sold out',errorEs:m.name+' está agotado'});
       const price=priceOf(truck,m); // owner override wins over menu list price
+      if(typeof price!=='number') return send(res,400,{error:m.name+': ask the truck for the price — not orderable yet',errorEs:m.name+': pregunta el precio en el truck — aún no se puede pedir'});
       subtotal+=price*it.qty;items.push({name:m.label||m.name,cat:m.cat,price,qty:it.qty});
     }
     if(!items.length||!b.name) return send(res,400,{error:'items and pickup name required'});

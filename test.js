@@ -4,7 +4,7 @@ async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.js
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
  const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('2 live, 8 coming soon',trucks.data.trucks.filter(t=>t.live).length===2);
+ ok('3 live, 7 coming soon',trucks.data.trucks.filter(t=>t.live).length===3);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -66,6 +66,37 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('structured hours Thu-Sun',JSON.stringify(crabTruck.hoursByDay)===JSON.stringify([[12,16],null,null,null,[12,16],[16,20],[16,20]]));
  const boxOrder=await post('/api/orders',{truckId:'crab-trap',name:'Box QA',payMode:'sandbox-card',idempotencyKey:'test-box-'+Date.now(),items:[{name:'Crab And Shrimp Box',qty:1},{name:'Crab Tray',qty:1}]});
  ok('Box + Tray order resolves unique prices ($33+$220)',boxOrder.status===201&&boxOrder.data.order.subtotal===253&&boxOrder.data.order.items[0].name==='Crab And Shrimp'&&boxOrder.data.order.items[1].cat==='Trays');
+ // --- Formula 1 Tacos (Dec 12, 2026) ---
+ const f1=trucks.data.trucks.find(t=>t.id==='formula-1');
+ ok('Formula 1 live, Mesquite address/phone, Spanish-first, both pay modes',
+   !!f1&&f1.live===true&&f1.address==='1919 W Scyene Rd, Mesquite, TX'&&f1.phone==='(210) 762-7521'
+   &&f1.defaultLang==='es'&&f1.paymentMode==='both'&&f1.prep===14);
+ ok('Formula 1 categories',JSON.stringify(f1.categories)===JSON.stringify(['Most Ordered','Tacos','Antojitos']));
+ const fp=n=>f1.menu.find(m=>m.name===n)?.price;
+ ok('Formula 1 known prices only',fp('Quesabirrias')===14.99&&fp('Hamburguesas Mex')===13.99
+   &&fp('Quesadillas')===12.98&&fp('Gorditas')===10.99&&fp('Tortas')===11.99
+   &&fp('Tacos de Trompo (10)')===18.99&&fp('Tacos de Trompo (25)')===33.99);
+ ok('Formula 1 unknown prices are null Ask/Pregunta, not invented',
+   ['Taco Plate','Burritos','Campechanas','Ratones','Hot Dogs','Torta de Milanesa','Wings','Fajita Nachos','Flautas']
+   .every(n=>{const m=f1.menu.find(x=>x.name===n);return m&&m.price===null&&m.askOnly===true}));
+ ok('Formula 1 featured = 5 order.online featured + trompo especial',
+   JSON.stringify(f1.menu.filter(m=>m.featured).map(m=>m.name).sort())
+   ===JSON.stringify(['Gorditas','Hamburguesas Mex','Quesabirrias','Quesadillas','Tacos de Trompo (10)','Tortas']));
+ ok('Formula 1 online hours 12:30-23:39 daily',
+   f1.hoursByDay.length===7&&f1.hoursByDay.every(h=>h[0]===12.5&&h[1]===23.65));
+ const f1Owner=await post('/api/operator/signin',{truckId:'formula-1',pin:'6476'});
+ ok('Formula 1 owner PIN sign-in (seed-merged)',f1Owner.status===200&&f1Owner.data.role==='owner');
+ const f1Crew=await post('/api/operator/signin',{truckId:'formula-1',pin:'7675'});
+ ok('Formula 1 crew PIN sign-in',f1Crew.status===200&&f1Crew.data.role==='crew');
+ const f1Order=await post('/api/orders',{truckId:'formula-1',name:'F1 QA',payMode:'pay-at-pickup',lang:'es',
+   idempotencyKey:'test-f1-'+Date.now(),items:[{name:'Quesabirrias',qty:1},{name:'Tacos de Trompo (10)',qty:1}]});
+ ok('Formula 1 pay-at-pickup order, server pricing ($14.99+$18.99)',
+   f1Order.status===201&&f1Order.data.order.subtotal===33.98&&f1Order.data.order.payment.status==='due-at-pickup');
+ const f1Ask=await post('/api/orders',{truckId:'formula-1',name:'X',idempotencyKey:'test-f1ask-'+Date.now(),
+   items:[{name:'Burritos',qty:1}]});
+ ok('Ask/Pregunta item order rejected EN/ES (400)',f1Ask.status===400&&/ask the truck/.test(f1Ask.data.error)&&!!f1Ask.data.errorEs);
+ const f1Cross=await j('/api/orders?truck=formula-1',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
+ ok('cross-truck into Formula 1 queue blocked (403)',f1Cross.status===403);
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
  ok('crew marks sold out',so.status===200&&so.data.soldOut.includes('Elote'));
