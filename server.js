@@ -16,14 +16,53 @@ try{db=JSON.parse(fs.readFileSync(DATA,'utf8'))}catch(e){}
 db.paused=db.paused||{};
 function save(){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(db,null,1));fs.renameSync(t,DATA)}
 // Shift state: sold-out items + closed intake per truck.
-// Owner state: menu price overrides + storefront template per truck.
-let state={soldOut:{},closed:{},priceOverrides:{},templates:{}};
-try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
-state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};
+// Owner state: menu price overrides + storefront template + truck config
+// (profile/schedule/ordering/payments/team/notifications) per truck.
+let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{}};
+try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};state.config=state.config||{};
 const TEMPLATES=['classic','bold','minimal'];
 const priceOf=(truck,item)=>{const o=(state.priceOverrides[truck.id]||{})[item.name];
   return typeof o==='number'?o:item.price};
 function saveState(){const t=STATEF+'.tmp';fs.writeFileSync(t,JSON.stringify(state,null,1));fs.renameSync(t,STATEF)}
+// ---- Truck config (owner Settings + Payments setup, demo-grade) ----
+// Defaults derive from trucks.js; saved overrides live in state.config[truckId].
+// No real Stripe keys/charges: payments.stripeStatus is a labeled sandbox demo.
+const PAYMENT_MODES=['prepay','pickup','both'];
+function defaultConfig(truck){return{
+  profile:{name:truck.name,cuisine:truck.cuisine||'',phone:truck.phone||'',address:truck.address||truck.location||''},
+  schedule:{address:truck.address||truck.location||'',hoursText:truck.hours||'',
+    hoursByDayText:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'].map((d,i)=>{
+      const h=truck.hoursByDay&&truck.hoursByDay[i];
+      const f=x=>((x%12)||12)+':00 '+(x>=12?'PM':'AM');
+      return h?`${d} ${f(h[0])}–${f(h[1])}`:`${d} Closed`}).join('\n'),
+    prepMinutes:truck.prep||15,pickupWindowMinutes:15},
+  ordering:{paymentMode:PAYMENT_MODES.includes(truck.paymentMode)?truck.paymentMode:'prepay',
+    orderCap:0,minimumOrder:0}, // cap 0 = off (trays $220 must order in demo)
+  payments:{stripeStatus:'not_connected',payoutSchedule:'daily',
+    statementDescriptor:(truck.name||'TRUCKHOP').toUpperCase().replace(/[^A-Z0-9 ]/g,'').slice(0,22)},
+  team:{ownerPinChanged:false,crewPinChanged:false},
+  notifications:{smsEnabled:true,ownerEmail:'',soundDefault:true},
+}}
+function configOf(truck){
+  const d=defaultConfig(truck),s=state.config[truck.id]||{},out={};
+  for(const k of Object.keys(d))out[k]={...d[k],...(s[k]||{})};
+  return out;
+}
+function setupProgress(truck,cfg){
+  const p=cfg.profile,sc=cfg.schedule,o=cfg.ordering;
+  const items=[
+    {key:'profile',done:!!(p.name&&p.cuisine&&p.phone&&p.address)},
+    {key:'location',done:!!(sc.address&&sc.hoursText&&sc.prepMinutes>0&&sc.pickupWindowMinutes>0)},
+    {key:'ordering',done:PAYMENT_MODES.includes(o.paymentMode)},
+    {key:'payments',done:cfg.payments.stripeStatus==='sandbox_connected'},
+    {key:'team',done:!!(cfg.team.ownerPinChanged&&cfg.team.crewPinChanged)},
+    {key:'notifications',done:!!cfg.notifications.ownerEmail},
+    {key:'template',done:true},
+  ];
+  const done=items.filter(i=>i.done).length;
+  return{items,done,total:items.length,percent:Math.round(done/items.length*100)};
+}
 // Operator PINs: sha256(truckId:pin). Seeded demo PINs — CHANGE before any real
 // merchant uses this. Auto-seed if file missing (e.g. fresh Render disk).
 const pinHash=(truckId,pin)=>crypto.createHash('sha256').update(truckId+':'+pin).digest('hex');
@@ -73,10 +112,17 @@ function broadcastState(truckId){
 }
 function send(res,code,obj,headers){res.writeHead(code,{'Content-Type':'application/json',...(headers||{})});res.end(JSON.stringify(obj))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch(e){r({})}})})}
-const pubTruck=t=>({...t,paused:!!db.paused[t.id],closed:!!state.closed[t.id],soldOut:state.soldOut[t.id]||[],
+const pubTruck=t=>{const cfg=configOf(t);return{...t,
+  name:cfg.profile.name||t.name,cuisine:cfg.profile.cuisine||t.cuisine,
+  phone:cfg.profile.phone||null,address:cfg.schedule.address||cfg.profile.address||t.address,
+  location:cfg.schedule.address||cfg.profile.address||t.location,
+  hours:cfg.schedule.hoursText||t.hours,prep:cfg.schedule.prepMinutes||t.prep,
+  paymentMode:cfg.ordering.paymentMode,orderCap:cfg.ordering.orderCap,
+  minimumOrder:cfg.ordering.minimumOrder,pickupWindowMinutes:cfg.schedule.pickupWindowMinutes,
+  paused:!!db.paused[t.id],closed:!!state.closed[t.id],soldOut:state.soldOut[t.id]||[],
   template:TEMPLATES.includes(state.templates[t.id])?state.templates[t.id]:'classic',
   menu:t.menu.map(m=>({...m,price:priceOf(t,m),
-    priceOverridden:typeof (state.priceOverrides[t.id]||{})[m.name]==='number'}))});
+    priceOverridden:typeof (state.priceOverrides[t.id]||{})[m.name]==='number'}))}};
 // Sales day boundaries in America/Chicago (truck-local), as YYYY-MM-DD keys.
 const chiDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'America/Chicago'});
 function truckStats(truckId){
@@ -143,14 +189,100 @@ const server=http.createServer(async(req,res)=>{
     return send(res,200,{truckId:s.truckId,truckName:truck?truck.name:s.truckId,role:s.role,demo:true,
       paused:!!db.paused[s.truckId],closed:!!state.closed[s.truckId],soldOut:state.soldOut[s.truckId]||[]});
   }
-  if(p==='/api/operator/settings'){ // owner-only (team/payment config later)
+  if(p==='/api/operator/settings'){ // owner-only summary (full config below)
     const s=requireOp(req,res,null,'owner');if(!s)return;
-    const truck=trucks.find(t=>t.id===s.truckId);
-    return send(res,200,{truckId:truck.id,name:truck.name,location:truck.location,
-      address:truck.address||truck.location,phone:truck.phone||null,hours:truck.hours,
-      prep:truck.prep,paymentMode:truck.paymentMode,stripeConnected:!!truck.stripeAccount,
+    const truck=trucks.find(t=>t.id===s.truckId),cfg=configOf(truck);
+    return send(res,200,{truckId:truck.id,name:cfg.profile.name,location:cfg.schedule.address,
+      address:cfg.schedule.address,phone:cfg.profile.phone||null,hours:cfg.schedule.hoursText,
+      prep:cfg.schedule.prepMinutes,paymentMode:cfg.ordering.paymentMode,
+      stripeConnected:cfg.payments.stripeStatus==='sandbox_connected',
       template:TEMPLATES.includes(state.templates[truck.id])?state.templates[truck.id]:'classic',
-      paymentStatus:'sandbox',smsStatus:'simulated'});
+      paymentStatus:'sandbox',smsStatus:'simulated',config:cfg,progress:setupProgress(truck,cfg)});
+  }
+  if(p==='/api/operator/config'&&req.method==='GET'){
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const truck=trucks.find(t=>t.id===s.truckId),cfg=configOf(truck);
+    return send(res,200,{truckId:truck.id,config:cfg,progress:setupProgress(truck,cfg),
+      template:TEMPLATES.includes(state.templates[truck.id])?state.templates[truck.id]:'classic',
+      paused:!!db.paused[truck.id],closed:!!state.closed[truck.id],
+      subscription:{plan:'Founding',priceMonthly:39,commissionPercent:0,status:'trial-demo'}});
+  }
+  if(p==='/api/operator/config'&&req.method==='PATCH'){
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
+    const cur=state.config[s.truckId]=state.config[s.truckId]||{};
+    const str=(v,max)=>String(v??'').slice(0,max||120).trim();
+    const num=(v,min,max)=>{const n=+v;return Number.isFinite(n)&&n>=min&&n<=max?n:null};
+    if(b.profile){cur.profile={...(cur.profile||{}),
+      ...(b.profile.name!==undefined?{name:str(b.profile.name,80)}:{}),
+      ...(b.profile.cuisine!==undefined?{cuisine:str(b.profile.cuisine,60)}:{}),
+      ...(b.profile.phone!==undefined?{phone:str(b.profile.phone,30)}:{}),
+      ...(b.profile.address!==undefined?{address:str(b.profile.address,140)}:{})};
+      if(!cur.profile.name) return send(res,400,{error:'truck name required',errorEs:'Se requiere el nombre del truck'});}
+    if(b.schedule){const sc={...(cur.schedule||{})};
+      if(b.schedule.address!==undefined)sc.address=str(b.schedule.address,140);
+      if(b.schedule.hoursText!==undefined)sc.hoursText=str(b.schedule.hoursText,160);
+      if(b.schedule.hoursByDayText!==undefined)sc.hoursByDayText=str(b.schedule.hoursByDayText,600);
+      if(b.schedule.prepMinutes!==undefined){const n=num(b.schedule.prepMinutes,1,240);
+        if(n===null)return send(res,400,{error:'prep time must be 1–240 minutes'});sc.prepMinutes=Math.round(n)}
+      if(b.schedule.pickupWindowMinutes!==undefined){const n=num(b.schedule.pickupWindowMinutes,1,240);
+        if(n===null)return send(res,400,{error:'pickup window must be 1–240 minutes'});sc.pickupWindowMinutes=Math.round(n)}
+      cur.schedule=sc;}
+    if(b.ordering){const o={...(cur.ordering||{})};
+      if(b.ordering.paymentMode!==undefined){
+        if(!PAYMENT_MODES.includes(b.ordering.paymentMode))
+          return send(res,400,{error:'paymentMode must be prepay, pickup, or both'});
+        o.paymentMode=b.ordering.paymentMode}
+      if(b.ordering.orderCap!==undefined){const n=num(b.ordering.orderCap,0,10000);
+        if(n===null)return send(res,400,{error:'order cap must be $0 (off) to $10,000'});o.orderCap=+n.toFixed(2)}
+      if(b.ordering.minimumOrder!==undefined){const n=num(b.ordering.minimumOrder,0,1000);
+        if(n===null)return send(res,400,{error:'minimum order must be $0 to $1,000'});o.minimumOrder=+n.toFixed(2)}
+      cur.ordering=o;}
+    if(b.payments){const pay={...(cur.payments||{})};
+      if(b.payments.stripeStatus!==undefined){
+        if(!['not_connected','sandbox_connected'].includes(b.payments.stripeStatus))
+          return send(res,400,{error:'stripeStatus must be not_connected or sandbox_connected (demo)'});
+        pay.stripeStatus=b.payments.stripeStatus}
+      if(b.payments.payoutSchedule!==undefined){
+        if(!['daily','weekly'].includes(b.payments.payoutSchedule))
+          return send(res,400,{error:'payoutSchedule must be daily or weekly'});
+        pay.payoutSchedule=b.payments.payoutSchedule}
+      if(b.payments.statementDescriptor!==undefined)
+        pay.statementDescriptor=str(b.payments.statementDescriptor,22).toUpperCase();
+      cur.payments=pay;}
+    if(b.notifications){const n={...(cur.notifications||{})};
+      if(b.notifications.smsEnabled!==undefined)n.smsEnabled=!!b.notifications.smsEnabled;
+      if(b.notifications.soundDefault!==undefined)n.soundDefault=!!b.notifications.soundDefault;
+      if(b.notifications.ownerEmail!==undefined){const e=str(b.notifications.ownerEmail,120);
+        if(e&&!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))
+          return send(res,400,{error:'invalid owner email',errorEs:'Correo del dueño no válido'});
+        n.ownerEmail=e}
+      cur.notifications=n;}
+    saveState();broadcastState(s.truckId);
+    audit('config_update',{truckId:s.truckId,role:s.role,sections:Object.keys(b)});
+    const cfg=configOf(truck);
+    return send(res,200,{ok:true,config:cfg,progress:setupProgress(truck,cfg)});
+  }
+  if(p==='/api/operator/pin'&&req.method==='POST'){ // owner changes owner/crew PIN
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req);
+    if(!['owner','crew'].includes(b.role))
+      return send(res,400,{error:'role must be owner or crew'});
+    const pin=String(b.newPin||'');
+    if(!/^\d{4,6}$/.test(pin))
+      return send(res,400,{error:'PIN must be 4–6 digits',errorEs:'El PIN debe tener 4–6 dígitos'});
+    const rec=operators.trucks[s.truckId];
+    const otherHash=b.role==='owner'?rec.crewPinHash:rec.ownerPinHash;
+    if(pinHash(s.truckId,pin)===otherHash)
+      return send(res,400,{error:'owner and crew PINs must be different',
+        errorEs:'Los PIN del dueño y del equipo deben ser diferentes'});
+    rec[b.role==='owner'?'ownerPinHash':'crewPinHash']=pinHash(s.truckId,pin);
+    fs.writeFileSync(OPERF,JSON.stringify(operators,null,1));
+    const cur=state.config[s.truckId]=state.config[s.truckId]||{};
+    cur.team={...(cur.team||{}),[b.role+'PinChanged']:true};saveState();
+    audit('pin_change',{truckId:s.truckId,role:s.role,changedRole:b.role}); // never log the PIN
+    const truck=trucks.find(t=>t.id===s.truckId),cfg=configOf(truck);
+    return send(res,200,{ok:true,changedRole:b.role,progress:setupProgress(truck,cfg)});
   }
   if(p==='/api/operator/stats'){ // owner dashboard numbers, this truck only
     const s=requireOp(req,res,null,'owner');if(!s)return;
@@ -231,6 +363,18 @@ const server=http.createServer(async(req,res)=>{
       subtotal+=price*it.qty;items.push({name:m.label||m.name,cat:m.cat,price,qty:it.qty});
     }
     if(!items.length||!b.name) return send(res,400,{error:'items and pickup name required'});
+    const cfg=configOf(truck),subR=+subtotal.toFixed(2);
+    if(cfg.ordering.orderCap>0&&subR>cfg.ordering.orderCap)
+      return send(res,400,{error:`Orders over $${cfg.ordering.orderCap.toFixed(2)} — please call the truck${cfg.profile.phone?' at '+cfg.profile.phone:''} so we can plan your order.`,
+        errorEs:`Pedidos de más de $${cfg.ordering.orderCap.toFixed(2)} — llama al truck${cfg.profile.phone?' al '+cfg.profile.phone:''} para planear tu pedido.`});
+    if(cfg.ordering.minimumOrder>0&&subR<cfg.ordering.minimumOrder)
+      return send(res,400,{error:`Minimum order is $${cfg.ordering.minimumOrder.toFixed(2)} (before tax).`,
+        errorEs:`El pedido mínimo es $${cfg.ordering.minimumOrder.toFixed(2)} (antes de impuestos).`});
+    const wantPrepay=b.payMode==='sandbox-card',wantPickup=b.payMode==='pay-at-pickup';
+    if(cfg.ordering.paymentMode==='pickup'&&wantPrepay)
+      return send(res,400,{error:'This truck is pay-at-pickup only.',errorEs:'Este truck solo acepta pago al recoger.'});
+    if(cfg.ordering.paymentMode==='prepay'&&wantPickup)
+      return send(res,400,{error:'This truck requires prepay in the app.',errorEs:'Este truck requiere pago por adelantado en la app.'});
     const tax=+(subtotal*0.0825).toFixed(2), total=+(subtotal+tax).toFixed(2);
     const amountCents=Math.round(total*100);
     let payment={mode:'demo-no-charge',status:'simulated'};
@@ -239,10 +383,12 @@ const server=http.createServer(async(req,res)=>{
         description:`TruckHop sandbox order — ${truck.name}`});
       if(!r.ok) return send(res,502,{error:'sandbox payment failed: '+r.error});
       payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents};
+    }else if(wantPickup){
+      payment={mode:'pay-at-pickup',status:'due-at-pickup'};
     }
     const code=crypto.randomBytes(3).toString('hex').toUpperCase().slice(0,4);
-    const now=new Date(), win=new Date(now.getTime()+truck.prep*60000);
-    const order={id:'TH-'+(++db.seq),code,truckId:truck.id,truckName:truck.name,name:String(b.name).slice(0,40),
+    const now=new Date(), win=new Date(now.getTime()+(cfg.schedule.prepMinutes||truck.prep)*60000);
+    const order={id:'TH-'+(++db.seq),code,truckId:truck.id,truckName:cfg.profile.name||truck.name,name:String(b.name).slice(0,40),
       items,subtotal:+subtotal.toFixed(2),tax,total,status:'new',payment,idempotencyKey:b.idempotencyKey,
       createdAt:now.toISOString(),pickupWindow:win.toISOString(),history:[{status:'new',at:now.toISOString()}],
       phone:phone||null,smsOptIn:!!(phone&&b.smsOptIn),lang:b.lang==='es'?'es':'en',smsLog:[]};

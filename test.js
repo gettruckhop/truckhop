@@ -130,6 +130,61 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('recall picked_up -> ready (crew)',recall.status===200&&recall.data.order.status==='ready');
  const rebump=await post(`/api/orders/${o.id}/advance`,{},cocinaCrew.data.token);
  ok('re-bump after recall -> picked_up',rebump.data.order.status==='picked_up');
+ // --- Settings + Payments setup (Dec 12, 2026) ---
+ const cfgCrew=await j('/api/operator/config',{headers:{Authorization:'Bearer '+cocinaCrew.data.token}});
+ ok('crew cannot config (403)',cfgCrew.status===403);
+ const cfgPatchCrew=await patch('/api/operator/config',{profile:{name:'Hacked'}},cocinaCrew.data.token);
+ ok('crew cannot patch config (403)',cfgPatchCrew.status===403);
+ const pinCrew=await post('/api/operator/pin',{role:'crew',newPin:'9999'},cocinaCrew.data.token);
+ ok('crew cannot change PIN (403)',pinCrew.status===403);
+ const cfg=await j('/api/operator/config',{headers:{Authorization:'Bearer '+cocinaOwner.data.token}});
+ ok('owner config + progress + subscription',cfg.status===200&&cfg.data.config.ordering.orderCap===0
+   &&cfg.data.progress.total===7&&cfg.data.subscription.plan==='Founding'&&cfg.data.subscription.priceMonthly===39);
+ ok('default cap off, paymentMode prepay in payload',trucks.data.trucks.find(t=>t.id==='la-cocina').orderCap===0
+   &&trucks.data.trucks.find(t=>t.id==='la-cocina').paymentMode==='prepay');
+ const cfgSave=await patch('/api/operator/config',{profile:{name:'La Cocina Rodante QA',phone:'(214) 555-0199'},
+   schedule:{prepMinutes:18,pickupWindowMinutes:20},
+   ordering:{paymentMode:'both',orderCap:20,minimumOrder:5},
+   payments:{stripeStatus:'sandbox_connected',payoutSchedule:'weekly',statementDescriptor:'LA COCINA QA'},
+   notifications:{smsEnabled:true,ownerEmail:'owner@example.com',soundDefault:true}},cocinaOwner.data.token);
+ ok('config save OK + progress up',cfgSave.status===200&&cfgSave.data.config.payments.stripeStatus==='sandbox_connected'
+   &&cfgSave.data.progress.items.find(i=>i.key==='payments').done===true);
+ const trucks6=await j('/api/trucks'),cocina6=trucks6.data.trucks.find(t=>t.id==='la-cocina');
+ ok('config reflected customer payload',cocina6.name==='La Cocina Rodante QA'&&cocina6.phone==='(214) 555-0199'
+   &&cocina6.prep===18&&cocina6.paymentMode==='both'&&cocina6.orderCap===20&&cocina6.minimumOrder===5);
+ const capOrder=await post('/api/orders',{truckId:'la-cocina',name:'Cap QA',idempotencyKey:'test-cap-'+Date.now(),items:[{name:'Carne Asada Burrito',qty:2}]});
+ ok('over-cap order rejected EN/ES call-truck (400)',capOrder.status===400&&/call the truck/.test(capOrder.data.error)&&!!capOrder.data.errorEs);
+ const minOrder=await post('/api/orders',{truckId:'la-cocina',name:'Min QA',idempotencyKey:'test-min-'+Date.now(),items:[{name:'Agua Fresca',qty:1}]});
+ ok('under-minimum order rejected (400)',minOrder.status===400&&/Minimum order/.test(minOrder.data.error));
+ const pickupOrder=await post('/api/orders',{truckId:'la-cocina',name:'Pickup QA',payMode:'pay-at-pickup',idempotencyKey:'test-pickup-'+Date.now(),items:[{name:'Elote',qty:1}]});
+ ok('both mode: pay-at-pickup order due-at-pickup',pickupOrder.status===201&&pickupOrder.data.order.payment.status==='due-at-pickup');
+ await patch('/api/operator/config',{ordering:{paymentMode:'pickup',orderCap:0,minimumOrder:0}},cocinaOwner.data.token);
+ const prepayBlocked=await post('/api/orders',{truckId:'la-cocina',name:'X',payMode:'sandbox-card',idempotencyKey:'test-pponly-'+Date.now(),items:[{name:'Elote',qty:1}]});
+ ok('pickup-only blocks prepay (400)',prepayBlocked.status===400);
+ const cfgBad=await patch('/api/operator/config',{ordering:{paymentMode:'card-on-file'}},cocinaOwner.data.token);
+ ok('invalid paymentMode rejected (400)',cfgBad.status===400);
+ const cfgRestore=await patch('/api/operator/config',{profile:{name:'La Cocina Rodante',phone:''},
+   schedule:{prepMinutes:12,pickupWindowMinutes:15},
+   ordering:{paymentMode:'prepay',orderCap:0,minimumOrder:0},
+   payments:{stripeStatus:'not_connected',payoutSchedule:'daily'},
+   notifications:{ownerEmail:''}},cocinaOwner.data.token);
+ const trucks7=await j('/api/trucks');
+ ok('config restored (cap off, prepay)',cfgRestore.status===200
+   &&trucks7.data.trucks.find(t=>t.id==='la-cocina').orderCap===0
+   &&trucks7.data.trucks.find(t=>t.id==='la-cocina').name==='La Cocina Rodante');
+ const pinBad=await post('/api/operator/pin',{role:'crew',newPin:'12'},cocinaOwner.data.token);
+ ok('short PIN rejected (400)',pinBad.status===400);
+ const pinSame=await post('/api/operator/pin',{role:'crew',newPin:'9154'},cocinaOwner.data.token);
+ ok('crew PIN = owner PIN rejected (400)',pinSame.status===400);
+ const pinChange=await post('/api/operator/pin',{role:'crew',newPin:'246810'},cocinaOwner.data.token);
+ ok('owner changes crew PIN',pinChange.status===200&&pinChange.data.changedRole==='crew');
+ const oldPin=await post('/api/operator/signin',{truckId:'la-cocina',pin:'1357'});
+ ok('old crew PIN fails (401)',oldPin.status===401);
+ const newPin=await post('/api/operator/signin',{truckId:'la-cocina',pin:'246810'});
+ ok('new crew PIN works',newPin.status===200&&newPin.data.role==='crew');
+ const pinRestore=await post('/api/operator/pin',{role:'crew',newPin:'1357'},cocinaOwner.data.token);
+ const restoredPin=await post('/api/operator/signin',{truckId:'la-cocina',pin:'1357'});
+ ok('crew PIN restored to demo',pinRestore.status===200&&restoredPin.status===200);
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
