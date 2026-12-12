@@ -22,5 +22,18 @@ async function j(p,o){const r=await fetch(B+p,o);return{status:r.status,data:awa
  const st=await j('/api/status/'+o.code);ok('guest status by code, no sign-in',st.data.order.status==='picked_up');
  const crab=await j('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({truckId:'crab-trap',name:'Darren Demo',payMode:'sandbox-card',idempotencyKey:'test-crab-'+Date.now(),items:[{name:'Shrimp Box',qty:1}]})});
  ok('Crab Trap sandbox order (platform, no connected acct yet)',crab.status===201&&crab.data.order.payment.status==='paid-sandbox');
+ const smsOrder=await j('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({truckId:'crab-trap',name:'SMS QA',payMode:'sandbox-card',idempotencyKey:'test-sms-'+Date.now(),phone:'(214) 555-0123',smsOptIn:true,lang:'es',items:[{name:'Shrimp Box',qty:1}]})});
+ ok('SMS order created, phone masked in API',smsOrder.status===201&&smsOrder.data.order.phoneMasked==='•••0123'&&!smsOrder.data.order.phone);
+ const badPhone=await j('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({truckId:'crab-trap',name:'X',idempotencyKey:'test-badphone-'+Date.now(),phone:'123',smsOptIn:true,items:[{name:'Shrimp Box',qty:1}]})});
+ ok('invalid phone rejected',badPhone.status===400);
+ const noOpt=await j('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({truckId:'crab-trap',name:'X',idempotencyKey:'test-noopt-'+Date.now(),phone:'2145550123',smsOptIn:false,items:[{name:'Shrimp Box',qty:1}]})});
+ ok('phone without opt-in rejected',noOpt.status===400);
+ for(const s of ['preparing','ready','picked_up']) await j(`/api/orders/${smsOrder.data.order.id}/advance`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});
+ await new Promise(r=>setTimeout(r,500));
+ const smsSt=await j('/api/status/'+smsOrder.data.order.code);
+ const log=smsSt.data.order.smsLog||[];
+ ok('4 simulated SMS logged (new/preparing/ready/picked_up)',log.length===4&&log.every(e=>e.status==='simulated'));
+ ok('first SMS ES + STOP + code + link',/Pedido confirmado/.test(log[0]?.body||'')&&/STOP/.test(log[0]?.body||'')&&log[0].body.includes(smsOrder.data.order.code)&&log[0].body.includes('truckhop.onrender.com'));
+ ok('ready SMS says LISTO',/LISTO/.test(log[2]?.body||''));
  console.log(`\n${pass} passed, ${fail} failed`);process.exit(fail?1:0);
 })().catch(e=>{console.error(e);process.exit(1)});
