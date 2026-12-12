@@ -1,0 +1,1 @@
+{"description":"TruckHop production v4 — order ahead food truck pickup","engines":{"node":">=18"},"name":"truckhop-prod","private":true,"scripts":{"start":"node server.js","test":"node test.js"},"version":"4.0.0"}
