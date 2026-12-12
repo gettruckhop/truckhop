@@ -205,6 +205,20 @@ body.opmode footer{color:#666}
 .feetable{width:100%;border-collapse:collapse;margin:10px 0;font-size:16px}
 .feetable td{padding:8px 2px;border-bottom:1px dashed #2c303a}
 .feetable td:last-child{text-align:right;font-weight:800}
+/* Add item + photo enhance (owner Menu tab) */
+.additem{background:#1c1f26;border:2px dashed #444;border-radius:16px;padding:18px;margin:14px 0}
+.additem h3{margin:0 0 4px}
+.additem .cfggrid{margin-top:6px}
+.photoprev{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:12px 0}
+.photoprev figure{margin:0}
+.photoprev img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:14px;border:2px solid #2c303a;display:block}
+.photoprev figcaption{color:#9aa1ad;font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.5px;margin-top:6px;text-align:center}
+.sliderrow{display:flex;align-items:center;gap:12px;margin:8px 0;font-weight:700;color:#cfd3da}
+.sliderrow label{flex:0 0 110px}
+.sliderrow input[type=range]{flex:1;accent-color:var(--orange);height:32px}
+.sliderrow .sv2{flex:0 0 48px;text-align:right;font-variant-numeric:tabular-nums}
+.custombadge{background:#123524;color:#7ee2a0;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:900}
+.delbtn{border:2px solid #e5484d;background:#3a1518;color:#ff7a7e;border-radius:99px;padding:9px 14px;font-weight:800;cursor:pointer}
 </style></head><body>
 <header><img src="/logo.png" alt=""><div><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div>
@@ -221,6 +235,9 @@ let coName='',coPhone='',coSms=false,menuQuery='',infoOpen=false,activeCat=null;
 let opSession=null,opToken=localStorage.th_op_token||null;
 let opTab='kitchen',kdsFilter='action',opStats=null,statsLoading=false,soldPanelOpen=false,lastArrivalId=null;
 let opConfig=null,configLoading=false,payChoice=null; // payChoice: 'sandbox-card'|'pay-at-pickup'
+// Add-item form state (survives re-renders; photo enhanced on-device via canvas)
+let ai={name:'',desc:'',price:'',cat:'',featured:false,enhance:true,b:105,c:108,s:115,
+ origUrl:null,procUrl:null,imgEl:null,busy:false};
 const x=(en,es)=>lang==='es'?es:en;
 const PREP_TARGET_MIN=10; // ticket timer: green <5, yellow 5–target, red >target
 let audioCtx=null,soundReady=false,muted=localStorage.th_muted==='1';
@@ -524,18 +541,133 @@ function dashboardHtml(){
   </div>
   <button class="btn ghost" style="width:auto" onclick="fetchStats()">↻ ${t().refresh}</button>`;
 }
+function addItemHtml(tr){
+ const cats=(tr.categories||[]).filter(c=>c!=='Most Ordered');
+ return `<div class="additem cfg"><h3>➕ ${x('Add item','Agregar artículo')}</h3>
+  <div class="hint">${x('Snap a photo, we enhance it on your phone, publish in seconds.','Toma una foto, la mejoramos en tu teléfono y publicas en segundos.')}</div>
+  <div class="cfggrid">
+   <div><label>${x('Item name','Nombre del artículo')}</label>
+    <input id="aiName" value="${esc(ai.name)}" maxlength="60" placeholder="${x('e.g. Garlic Butter Shrimp','ej. Camarones al ajillo')}"
+     oninput="ai.name=this.value"></div>
+   <div><label>${x('Price ($)','Precio ($)')}</label>
+    <input id="aiPrice" type="number" step="0.01" min="0.01" max="1000" value="${esc(ai.price)}" placeholder="14.99"
+     oninput="ai.price=this.value"></div>
+   <div><label>${x('Description','Descripción')}</label>
+    <input id="aiDesc" value="${esc(ai.desc)}" maxlength="200" placeholder="${x('What is in it?','¿Qué lleva?')}"
+     oninput="ai.desc=this.value"></div>
+   <div><label>${x('Category (pick or type new)','Categoría (elige o escribe una nueva)')}</label>
+    <input id="aiCat" list="aiCats" value="${esc(ai.cat)}" maxlength="40" placeholder="${esc(cats[0]||'Mains')}"
+     oninput="ai.cat=this.value">
+    <datalist id="aiCats">${cats.map(c=>`<option value="${esc(c)}">`).join('')}</datalist></div>
+  </div>
+  <label class="toggle"><input type="checkbox" ${ai.featured?'checked':''}
+    onchange="ai.featured=this.checked"> ⭐ ${x('Featured item','Artículo destacado')}</label>
+  <label>${x('Photo','Foto')}</label>
+  <input type="file" accept="image/*" capture="environment" onchange="aiPhoto(this)">
+  ${ai.origUrl?`<div class="photoprev">
+    <figure><img src="${ai.origUrl}" alt=""><figcaption>${x('Before','Antes')}</figcaption></figure>
+    <figure><img src="${ai.procUrl||ai.origUrl}" alt=""><figcaption>${ai.enhance?x('Enhanced','Mejorada'):x('Cropped','Recortada')}</figcaption></figure>
+   </div>
+   <label class="toggle"><input type="checkbox" ${ai.enhance?'checked':''}
+     onchange="ai.enhance=this.checked;aiProcess();render()"> ✨ ${x('Enhance photo','Mejorar foto')}</label>
+   ${ai.enhance?`
+   <div class="sliderrow"><label>${x('Brightness','Brillo')}</label>
+    <input type="range" min="80" max="125" value="${ai.b}" oninput="ai.b=+this.value;this.nextElementSibling.textContent=this.value+'%';aiProcess()"><span class="sv2">${ai.b}%</span></div>
+   <div class="sliderrow"><label>${x('Contrast','Contraste')}</label>
+    <input type="range" min="80" max="130" value="${ai.c}" oninput="ai.c=+this.value;this.nextElementSibling.textContent=this.value+'%';aiProcess()"><span class="sv2">${ai.c}%</span></div>
+   <div class="sliderrow"><label>${x('Color','Color')}</label>
+    <input type="range" min="70" max="155" value="${ai.s}" oninput="ai.s=+this.value;this.nextElementSibling.textContent=this.value+'%';aiProcess()"><span class="sv2">${ai.s}%</span></div>`:''}
+   <div class="hint">${x('Enhanced on-device: square crop, light, color and sharpness only — the food stays truthful, nothing added or changed. AI relight coming soon.',
+     'Mejorada en tu dispositivo: recorte cuadrado, luz, color y nitidez — la comida se mantiene real, nada se agrega ni cambia. Reluz con IA muy pronto.')}</div>`:''}
+  <button class="btn save" ${ai.busy?'disabled':''} onclick="publishItem()">${ai.busy?x('Publishing…','Publicando…'):x('Publish item','Publicar artículo')}</button>
+ </div>`;
+}
 function menuTabHtml(tr){
- return `<div class="note">${t().priceNote}</div>
+ return `<div class="note">${t().priceNote}</div>${addItemHtml(tr)}
  ${(tr.menu||[]).map(m=>{const so=(tr.soldOut||[]).includes(m.name);return `
   <div class="menurow ${so?'soldout':''}">${m.img?`<img src="${m.img}" alt="${esc(m.label||m.name)}" loading="lazy">`:''}
-   <div class="mi"><b style="font-size:18px">${esc(m.label||m.name)}</b>
+   <div class="mi"><b style="font-size:18px">${esc(m.label||m.name)}</b> ${m.custom?`<span class="custombadge">${x('Added by you','Agregado por ti')}</span>`:''}
     <div style="color:#9aa1ad">${esc(catName(m.cat))} · ${money(m.price)}${m.priceOverridden?' ✎':''}</div></div>
    <div class="priceedit"><span>$</span>
     <input id="price-${cssId(m.name)}" type="number" step="0.01" min="0.01" max="1000" value="${m.price.toFixed(2)}">
     <button onclick="savePrice('${jsq(m.name)}')">${t().editPrice}</button></div>
    <button class="pill" style="color:${so?'#ff7a7e':'#7ee2a0'};border-color:${so?'#e5484d':'#2f7a4d'}"
     onclick="toggleSoldOut('${jsq(m.name)}',${so?'false':'true'})">${so?t().soldOut:t().available}</button>
+   ${m.custom?`<button class="delbtn" onclick="deleteItem('${jsq(m.name)}')">🗑 ${x('Delete','Eliminar')}</button>`:''}
   </div>`}).join('')}`;
+}
+// ---- Photo enhance: canvas crop/normalize/sharpen, fully on-device ----
+function aiPhoto(input){
+ const f=input.files&&input.files[0];if(!f)return;
+ if(ai.origUrl)URL.revokeObjectURL(ai.origUrl);
+ ai.origUrl=URL.createObjectURL(f);ai.procUrl=null;
+ const img=new Image();
+ img.onload=()=>{ai.imgEl=img;aiProcess()};
+ img.onerror=()=>alert(x('Could not read that photo.','No se pudo leer esa foto.'));
+ img.src=ai.origUrl;
+}
+function aiProcess(){
+ const img=ai.imgEl;if(!img)return;
+ const S=800,cv=document.createElement('canvas');cv.width=S;cv.height=S;
+ const ctx=cv.getContext('2d');
+ const side=Math.min(img.naturalWidth,img.naturalHeight);
+ const sx=(img.naturalWidth-side)/2,sy=(img.naturalHeight-side)/2;
+ ctx.filter=ai.enhance?`brightness(${ai.b/100}) contrast(${ai.c/100}) saturate(${ai.s/100})`:'none';
+ ctx.drawImage(img,sx,sy,side,side,0,0,S,S);
+ ctx.filter='none';
+ if(ai.enhance){
+  ctx.globalCompositeOperation='overlay';ctx.fillStyle='rgba(255,160,60,0.10)';
+  ctx.fillRect(0,0,S,S);ctx.globalCompositeOperation='source-over';
+  sharpen(ctx,S,S);
+ }
+ ai.procUrl=cv.toDataURL('image/jpeg',0.82);
+ // Update preview in place (sliders keep focus; full render only on toggle)
+ const figs=document.querySelectorAll('.photoprev figure img');
+ if(figs[1])figs[1].src=ai.procUrl;else render();
+}
+function sharpen(ctx,w,h){ // mild unsharp convolution
+ try{
+  const src=ctx.getImageData(0,0,w,h),out=ctx.createImageData(w,h);
+  const d=src.data,o=out.data,k=[0,-0.4,0,-0.4,2.6,-0.4,0,-0.4,0];
+  for(let y=0;y<h;y++)for(let xx=0;xx<w;xx++){
+   const i=(y*w+xx)*4;
+   if(xx===0||y===0||xx===w-1||y===h-1){o[i]=d[i];o[i+1]=d[i+1];o[i+2]=d[i+2];o[i+3]=255;continue}
+   for(let ch=0;ch<3;ch++){
+    let v=0,ki=0;
+    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)
+     v+=d[((y+dy)*w+(xx+dx))*4+ch]*k[ki++];
+    o[i+ch]=v<0?0:v>255?255:v;
+   }
+   o[i+3]=255;
+  }
+  ctx.putImageData(out,0,0);
+ }catch(e){/* tainted/old browser: skip sharpen, filters already applied */}
+}
+async function publishItem(){
+ const name=ai.name.trim(),price=parseFloat(ai.price);
+ if(!name)return alert(x('Item name required','Se requiere el nombre del artículo'));
+ if(!(price>0&&price<=1000))return alert('$0.01–$1000');
+ ai.busy=true;render();
+ const r=await fetch('/api/operator/menu-item',{method:'POST',
+  headers:{'Content-Type':'application/json',...authH()},
+  body:JSON.stringify({name,desc:ai.desc.trim(),price,
+   category:ai.cat.trim()||undefined,featured:ai.featured,
+   imgDataUrl:ai.procUrl||undefined})});
+ const d=await r.json().catch(()=>({}));
+ ai.busy=false;
+ if(!r.ok){render();return alert(lang==='es'&&d.errorEs?d.errorEs:(d.error||'Error'))}
+ ai={name:'',desc:'',price:'',cat:'',featured:false,enhance:true,b:105,c:108,s:115,
+  origUrl:null,procUrl:null,imgEl:null,busy:false};
+ await load();
+ alert(x('Published! It is live on your customer menu.','¡Publicado! Ya está en tu menú para clientes.'));
+}
+async function deleteItem(item){
+ if(!confirm(x('Delete "'+item+'" from your menu?','¿Eliminar "'+item+'" de tu menú?')))return;
+ const r=await fetch('/api/operator/menu-item',{method:'DELETE',
+  headers:{'Content-Type':'application/json',...authH()},body:JSON.stringify({item})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)return alert(lang==='es'&&d.errorEs?d.errorEs:(d.error||'Error'));
+ load();
 }
 const cssId=s=>s.replace(/\W+/g,'-');
 async function fetchConfig(){
