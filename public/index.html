@@ -182,6 +182,29 @@ body.opmode footer{color:#666}
 .tplcard b{font-size:18px}.tplcard p{color:#9aa1ad;margin:6px 0 0;font-size:14px;line-height:1.45}
 .kds .note{background:#2a230f;color:#ffd95e}
 .kds a{color:#ffb59d}
+/* Settings + Payments setup (owner) */
+.setupbar{height:16px;background:#2c303a;border-radius:99px;overflow:hidden;margin:10px 0}
+.setupbar i{display:block;height:100%;background:linear-gradient(90deg,var(--green),#7ee2a0);border-radius:99px;transition:width .4s}
+.checkgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:12px}
+.checkitem{border:2px solid #2c303a;border-radius:12px;padding:11px 13px;font-weight:800;color:#9aa1ad}
+.checkitem.done{border-color:#2f7a4d;background:#123524;color:#7ee2a0}
+.cfggrid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media(max-width:720px){.cfggrid{grid-template-columns:1fr}}
+.cfg label{display:block;font-weight:800;color:#cfd3da;margin:10px 0 2px;font-size:14px}
+.cfg input,.cfg select,.cfg textarea{width:100%;padding:12px;border:2px solid #444;border-radius:12px;font-size:16px;background:#101216;color:#fff;margin:4px 0 6px;font-family:inherit}
+.cfg textarea{min-height:118px;line-height:1.5}
+.cfg .hint{color:#9aa1ad;font-size:14px;line-height:1.5}
+.cfg .save{width:auto;padding:12px 22px;margin-top:8px}
+.seg{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.seg button{border:2px solid #444;background:#1a1d23;color:#cfd3da;border-radius:99px;padding:10px 16px;font-weight:800;cursor:pointer;font-size:15px}
+.seg button.on{background:var(--orange);border-color:var(--orange);color:#fff}
+.paystatus{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:10px 0}
+.sandboxflag{background:#2a230f;color:#ffd95e;border:2px dashed #d9a400;border-radius:99px;padding:4px 12px;font-weight:900;font-size:13px}
+.toggle{display:flex;gap:10px;align-items:center;font-weight:700;margin:12px 0;cursor:pointer}
+.toggle input{width:24px;height:24px;margin:0;flex:none}
+.feetable{width:100%;border-collapse:collapse;margin:10px 0;font-size:16px}
+.feetable td{padding:8px 2px;border-bottom:1px dashed #2c303a}
+.feetable td:last-child{text-align:right;font-weight:800}
 </style></head><body>
 <header><img src="/logo.png" alt=""><div><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div>
@@ -197,6 +220,8 @@ let trucks=[],cart={},current=null,lastOrder=null,showingStatus=false,opTruck='c
 let coName='',coPhone='',coSms=false,menuQuery='',infoOpen=false,activeCat=null;
 let opSession=null,opToken=localStorage.th_op_token||null;
 let opTab='kitchen',kdsFilter='action',opStats=null,statsLoading=false,soldPanelOpen=false,lastArrivalId=null;
+let opConfig=null,configLoading=false,payChoice=null; // payChoice: 'sandbox-card'|'pay-at-pickup'
+const x=(en,es)=>lang==='es'?es:en;
 const PREP_TARGET_MIN=10; // ticket timer: green <5, yellow 5–target, red >target
 let audioCtx=null,soundReady=false,muted=localStorage.th_muted==='1';
 const seenOrderIds=new Set();
@@ -359,11 +384,18 @@ function renderTruck(){const tr=current;
  <div class="panel" id="checkoutPanel" style="margin-top:22px"><div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
  <div class="row"><span>${t().tax}</span><b>${money(sub*.0825)}</b></div>
  <div class="row" style="font-size:19px"><span>${t().total}</span><b>${money(sub*1.0825)}</b></div>
- <div class="note">${t().sandbox}<br>${t().fee}</div>
+ ${tr.minimumOrder>0?`<div class="note">${x('Minimum order','Pedido mínimo')}: <b>${money(tr.minimumOrder)}</b> ${x('(before tax)','(antes de impuestos)')}</div>`:''}
+ ${tr.orderCap>0?`<div class="note">${x('Orders over','Pedidos de más de')} <b>${money(tr.orderCap)}</b> — ${x('please call the truck','llama al truck')}${tr.phone?' '+esc(tr.phone):''}.</div>`:''}
+ ${tr.paymentMode==='both'?`<div class="seg" style="margin:10px 0">
+   <button class="${(payChoice||'sandbox-card')==='sandbox-card'?'on':''}" onclick="payChoice='sandbox-card';renderTruck()">${x('Prepay in app','Pagar en la app')}</button>
+   <button class="${payChoice==='pay-at-pickup'?'on':''}" onclick="payChoice='pay-at-pickup';renderTruck()">${x('Pay at pickup','Pagar al recoger')}</button></div>`:''}
+ <div class="note">${tr.paymentMode==='pickup'||payChoice==='pay-at-pickup'
+   ?x('Pay at the window when you pick up. No card needed now.','Paga en la ventana al recoger. Sin tarjeta ahora.')
+   :t().sandbox}<br>${t().fee}</div>
  <label>${t().name}</label><input id="pname" placeholder="e.g. Darren" value="${coName.replace(/"/g,'&quot;')}" oninput="coName=this.value">
  <label>${t().phone}</label><input id="pphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${t().phonePh}" value="${coPhone.replace(/"/g,'&quot;')}" oninput="coPhone=this.value">
  <label class="optin"><input id="psms" type="checkbox" ${coSms?'checked':''} onchange="coSms=this.checked"><span>${t().smsOpt}</span></label>
- <button class="btn" ${items.length&&!tr.closed&&!tr.paused?'':'disabled'} onclick="checkout()">${t().pay} · ${money(sub*1.0825)}</button></div>
+ <button class="btn" ${items.length&&!tr.closed&&!tr.paused?'':'disabled'} onclick="checkout()">${tr.paymentMode==='pickup'||payChoice==='pay-at-pickup'?x('Place order — pay at pickup','Ordenar — pagar al recoger'):t().pay} · ${money(sub*1.0825)}</button></div>
  ${items.length?`<div class="cartbar"><button class="btn green" onclick="document.getElementById('checkoutPanel').scrollIntoView({behavior:'smooth'})">${t().viewCart} · ${items.reduce((s,[,n])=>s+n,0)} · ${money(sub*1.0825)}</button></div>`:''}
  `:''}
  </div>${infoModal(tr)}`;
@@ -378,7 +410,7 @@ async function checkout(){const name=$('#pname').value.trim();if(!name)return al
  if(!phoneRaw&&optIn)return alert(t().smsBad);
  idem=idem||crypto.randomUUID();
  const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
-  body:JSON.stringify({truckId:current.id,name,payMode:'sandbox-card',idempotencyKey:idem,phone:phoneRaw||null,smsOptIn:optIn,lang,
+  body:JSON.stringify({truckId:current.id,name,payMode:(current.paymentMode==='pickup'||payChoice==='pay-at-pickup')?'pay-at-pickup':'sandbox-card',idempotencyKey:idem,phone:phoneRaw||null,smsOptIn:optIn,lang,
    items:Object.entries(cart).filter(([,q])=>q>0).map(([name,qty])=>({name,qty}))})});
  const d=await r.json();if(!r.ok)return alert(lang==='es'&&d.errorEs?d.errorEs:d.error);
  saveOrder(d.order);showingStatus=true;idem=null;connectEvents();render();}
@@ -425,13 +457,14 @@ function ticket(o){
   ?`<button class="bump recall" onclick="recall('${o.id}')">↩ ${t().recall}</button>`
   :`<button class="bump ${o.status}" onclick="advance('${o.id}')">${t().advance[o.status]}</button>`;
  const paid=o.payment&&o.payment.status==='paid-sandbox';
+ const duePickup=o.payment&&o.payment.status==='due-at-pickup';
  return `<div class="ticket ${bandClass(o)} ${o.id===lastArrivalId?'arrive':''}" data-created="${new Date(o.createdAt).getTime()}">
   <div class="band"></div>
   <div class="thead"><span class="tcode">${esc(o.code)}</span><span class="tname">${esc(o.name)}</span>
    <span class="elapsed">${fmtElapsed(elapsedMs(o))}</span></div>
   <div class="tmeta">${o.id} · ${new Date(o.createdAt).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'})}
    · <span class="statuschip">${t().statusName[o.status]||o.status}</span>
-   <span class="paybadge ${paid?'':'sim'}">${paid?(lang==='es'?'PAGADO':'PAID')+' · sandbox':esc(o.payment?o.payment.status:'')}</span>
+   <span class="paybadge ${paid?'':'sim'}">${paid?(lang==='es'?'PAGADO':'PAID')+' · sandbox':duePickup?(lang==='es'?'PAGAR AL RECOGER':'PAY AT PICKUP'):esc(o.payment?o.payment.status:'')}</span>
    · <b>${money(o.total)}</b>${o.phoneMasked?` · 📱 ${o.phoneMasked}`:''}</div>
   <div class="titems">${o.items.map(i=>`<div>${i.qty}× ${esc(i.name)}${i.cat?` <span class="tcat">(${esc(catName(i.cat))})</span>`:''}</div>`).join('')}</div>
   ${bump}</div>`;
@@ -505,26 +538,189 @@ function menuTabHtml(tr){
   </div>`}).join('')}`;
 }
 const cssId=s=>s.replace(/\W+/g,'-');
+async function fetchConfig(){
+ if(configLoading||!opSession||opSession.role!=='owner')return;
+ configLoading=true;
+ try{const r=await fetch('/api/operator/config',{headers:authH()});
+  if(r.ok)opConfig=await r.json();}catch(e){}
+ configLoading=false;
+ if(view==='operator'&&opTab==='settings')render();
+}
+const cfgVal=id=>{const e=document.getElementById(id);return e?e.value.trim():''};
+const cfgNum=id=>{const v=parseFloat(cfgVal(id));return Number.isFinite(v)?v:0};
+const cfgChk=id=>{const e=document.getElementById(id);return !!(e&&e.checked)};
+async function patchConfig(payload,msg){
+ const r=await fetch('/api/operator/config',{method:'PATCH',
+  headers:{'Content-Type':'application/json',...authH()},body:JSON.stringify(payload)});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)return alert(lang==='es'&&d.errorEs?d.errorEs:(d.error||'Error'));
+ opConfig={...(opConfig||{}),config:d.config,progress:d.progress};
+ await load(); // customer payload reflects overrides
+ if(msg)alert(msg);
+}
+const savedMsg=()=>x('Saved ✓','Guardado ✓');
+function saveProfile(){patchConfig({profile:{name:cfgVal('cfgName'),cuisine:cfgVal('cfgCuisine'),
+ phone:cfgVal('cfgPhone'),address:cfgVal('cfgAddress')}},savedMsg())}
+function saveSchedule(){patchConfig({schedule:{address:cfgVal('cfgSchedAddress'),
+ hoursText:cfgVal('cfgHoursText'),hoursByDayText:cfgVal('cfgHoursDays'),
+ prepMinutes:cfgNum('cfgPrep'),pickupWindowMinutes:cfgNum('cfgPickupWin')}},savedMsg())}
+let cfgPayMode=null;
+function saveOrdering(){patchConfig({ordering:{paymentMode:cfgPayMode||opConfig.config.ordering.paymentMode,
+ orderCap:cfgNum('cfgCap'),minimumOrder:cfgNum('cfgMin')}},savedMsg())}
+function savePayments(){patchConfig({payments:{payoutSchedule:cfgVal('cfgPayout'),
+ statementDescriptor:cfgVal('cfgDescriptor')}},savedMsg())}
+function toggleStripe(connect){
+ if(connect&&!confirm(x('DEMO ONLY: simulate a sandbox Stripe connection? No real Stripe account, keys, or charges.',
+   'SOLO DEMO: ¿simular una conexión sandbox de Stripe? Sin cuenta real, claves ni cargos.')))return;
+ patchConfig({payments:{stripeStatus:connect?'sandbox_connected':'not_connected'}});
+}
+function saveNotifications(){patchConfig({notifications:{smsEnabled:cfgChk('cfgSms'),
+ ownerEmail:cfgVal('cfgOwnerEmail'),soundDefault:cfgChk('cfgSound')}},savedMsg())}
+async function changePin(role){
+ const pin=cfgVal('cfgPin-'+role);
+ if(!/^\d{4,6}$/.test(pin))return alert(x('PIN must be 4–6 digits.','El PIN debe tener 4–6 dígitos.'));
+ const r=await fetch('/api/operator/pin',{method:'POST',
+  headers:{'Content-Type':'application/json',...authH()},body:JSON.stringify({role,newPin:pin})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok)return alert(lang==='es'&&d.errorEs?d.errorEs:(d.error||'Error'));
+ alert(x('PIN changed ✓ Use the new PIN next sign-in.','PIN cambiado ✓ Úsalo en el próximo inicio de sesión.'));
+ opConfig=null;fetchConfig();render();
+}
 function settingsHtml(tr){
  const tpl=tr.template||'classic';
  const sw={classic:'linear-gradient(135deg,#F04E23,#c93a15)',
   bold:'linear-gradient(135deg,#111 60%,#d90429)',minimal:'linear-gradient(135deg,#fff,#2FA84F)'};
- return `<div class="dashpanel"><h3>${t().truckInfo}</h3>
-   <div class="dashrow"><span>${esc(tr.name)}</span><span>${esc(tr.cuisine||'')}</span></div>
-   <div class="dashrow"><span>📍 ${esc(tr.address||tr.location||'')}</span><span>${tr.phone?'📞 '+esc(tr.phone):''}</span></div>
-   <div class="dashrow"><span>🕐 ${esc(tr.hours||'')}</span><span>⏱ ~${tr.prep} ${t().prepMin}</span></div>
+ if(!opConfig)return `<div class="dashpanel">${t().settings}…</div>`;
+ const c=opConfig.config,prog=opConfig.progress;
+ const checkLabels={profile:x('Profile','Perfil'),location:x('Location & hours','Ubicación y horario'),
+  ordering:x('Ordering rules','Reglas de pedidos'),payments:x('Payments (Stripe)','Pagos (Stripe)'),
+  team:x('Team PINs','PINs del equipo'),notifications:x('Notifications','Notificaciones'),
+  template:x('Template','Plantilla')};
+ const status=tr.closed?t().closed:tr.paused?t().paused:t().accepting;
+ // Live fee example on a $33.00 order (Crab And Shrimp Box)
+ const exSub=33,exTax=+(exSub*.0825).toFixed(2),exTotal=+(exSub+exTax).toFixed(2);
+ const exStripe=+(exTotal*.029+.30).toFixed(2),exHop=+(exTotal*.01).toFixed(2);
+ const exTruck=+(exTotal-exStripe-exHop).toFixed(2);
+ const stripeOn=c.payments.stripeStatus==='sandbox_connected';
+ const pm=cfgPayMode||c.ordering.paymentMode;
+ const pmBtn=(k,en,es)=>`<button class="${pm===k?'on':''}" onclick="cfgPayMode='${k}';render()">${x(en,es)}</button>`;
+ return `<div class="dashpanel cfg"><h3>🚀 ${x('Setup checklist','Lista de configuración')} — ${prog.percent}%</h3>
+   <div class="setupbar"><i style="width:${prog.percent}%"></i></div>
+   <div class="hint">${prog.done}/${prog.total} ${x('complete. Finish these and the truck is pilot-ready.','completos. Termina estos y el truck está listo para el piloto.')}</div>
+   <div class="checkgrid">${prog.items.map(i=>
+     `<div class="checkitem ${i.done?'done':''}">${i.done?'✓':'○'} ${checkLabels[i.key]||i.key}</div>`).join('')}</div>
   </div>
-  <div class="dashpanel"><h3>${t().template}</h3><p style="color:#9aa1ad;margin-top:0">${t().templateNote}</p>
+  <div class="dashpanel cfg"><h3>🏪 ${x('Profile','Perfil')}</h3>
+   <div class="cfggrid">
+    <div><label>${x('Truck name','Nombre del truck')}</label><input id="cfgName" value="${esc(c.profile.name)}"></div>
+    <div><label>${x('Cuisine','Cocina')}</label><input id="cfgCuisine" value="${esc(c.profile.cuisine)}"></div>
+    <div><label>${x('Phone','Teléfono')}</label><input id="cfgPhone" type="tel" value="${esc(c.profile.phone)}" placeholder="(972) 555-0123"></div>
+    <div><label>${x('Address','Dirección')}</label><input id="cfgAddress" value="${esc(c.profile.address)}"></div>
+   </div>
+   <div class="hint">${x('Shows on your customer store page and info popup.','Se muestra en tu página para clientes y en la info.')}</div>
+   <button class="btn save" onclick="saveProfile()">${x('Save profile','Guardar perfil')}</button>
+  </div>
+  <div class="dashpanel cfg"><h3>📍 ${x('Location & schedule','Ubicación y horario')}</h3>
+   <label>${x('Pickup address / stop','Dirección de recogida / parada')}</label>
+   <input id="cfgSchedAddress" value="${esc(c.schedule.address)}">
+   <label>${x('Hours summary (customer page)','Resumen de horario (página del cliente)')}</label>
+   <input id="cfgHoursText" value="${esc(c.schedule.hoursText)}">
+   <label>${x('Hours by day','Horario por día')}</label>
+   <textarea id="cfgHoursDays">${esc(c.schedule.hoursByDayText)}</textarea>
+   <div class="cfggrid">
+    <div><label>${x('Prep time (minutes)','Tiempo de preparación (min)')}</label>
+     <input id="cfgPrep" type="number" min="1" max="240" value="${c.schedule.prepMinutes}"></div>
+    <div><label>${x('Pickup window (minutes)','Ventana de recogida (min)')}</label>
+     <input id="cfgPickupWin" type="number" min="1" max="240" value="${c.schedule.pickupWindowMinutes}"></div>
+   </div>
+   <button class="btn save" onclick="saveSchedule()">${x('Save schedule','Guardar horario')}</button>
+  </div>
+  <div class="dashpanel cfg"><h3>🧾 ${x('Ordering rules','Reglas de pedidos')}</h3>
+   <label>${x('How customers pay','Cómo pagan los clientes')}</label>
+   <div class="seg">${pmBtn('prepay','Prepay required','Pago adelantado')}${pmBtn('pickup','Pay at pickup','Pago al recoger')}${pmBtn('both','Both','Ambos')}</div>
+   <div class="cfggrid">
+    <div><label>${x('Order cap $ (0 = off)','Tope de pedido $ (0 = sin tope)')}</label>
+     <input id="cfgCap" type="number" min="0" step="0.01" value="${c.ordering.orderCap}">
+     <div class="hint">${x('Over-cap orders are told to call the truck. Trays run $160–$220 — keep cap off or above tray price.','Pedidos sobre el tope deben llamar al truck. Las charolas cuestan $160–$220 — deja el tope apagado o sobre ese precio.')}</div></div>
+    <div><label>${x('Minimum order $ (0 = none)','Pedido mínimo $ (0 = ninguno)')}</label>
+     <input id="cfgMin" type="number" min="0" step="0.01" value="${c.ordering.minimumOrder}"></div>
+   </div>
+   <div class="dashrow"><span>${x('Intake status now','Estado de pedidos ahora')}</span><b>${status}</b></div>
+   <div class="hint">${x('Pause / close intake live on the Kitchen tab — one tap during a rush.','Pausar / cerrar pedidos está en la pestaña Cocina — un toque durante la hora pico.')}</div>
+   <button class="btn save" onclick="saveOrdering()">${x('Save ordering rules','Guardar reglas')}</button>
+  </div>
+  <div class="dashpanel cfg"><h3>💳 ${x('Payments — Stripe Connect','Pagos — Stripe Connect')}</h3>
+   <div class="paystatus">
+    <span class="badge ${stripeOn?'open':'paused'}">${stripeOn?x('Sandbox connected','Sandbox conectado'):x('Not connected','No conectado')}</span>
+    <span class="sandboxflag">SANDBOX / DEMO</span>
+    ${stripeOn?`<span class="badge open">✓ ${x('Charges enabled','Cobros activados')}</span>
+     <span class="badge open">✓ ${x('Payouts enabled','Depósitos activados')}</span>`:''}
+   </div>
+   <p class="hint">${x('Your Stripe account, your money: the truck is merchant of record and payouts go direct to your bank. Live onboarding is Stripe-hosted (ID + bank) — TruckHop never sees your bank details. This button only simulates the connected state for demo; no real account or charges.',
+     'Tu cuenta de Stripe, tu dinero: el truck es el comerciante y los depósitos van directo a tu banco. El registro real lo hace Stripe (ID + banco) — TruckHop nunca ve tus datos bancarios. Este botón solo simula la conexión para demo; sin cuenta ni cargos reales.')}</p>
+   ${stripeOn
+     ?`<button class="btn ghost save" onclick="toggleStripe(false)">${x('Disconnect (demo)','Desconectar (demo)')}</button>`
+     :`<button class="btn save" onclick="toggleStripe(true)">${x('Connect Stripe (sandbox demo)','Conectar Stripe (demo sandbox)')}</button>`}
+   <div class="cfggrid">
+    <div><label>${x('Payout schedule','Frecuencia de depósito')}</label>
+     <select id="cfgPayout"><option value="daily" ${c.payments.payoutSchedule==='daily'?'selected':''}>${x('Daily','Diario')}</option>
+     <option value="weekly" ${c.payments.payoutSchedule==='weekly'?'selected':''}>${x('Weekly','Semanal')}</option></select></div>
+    <div><label>${x('Statement descriptor (what customers see)','Descriptor en el estado de cuenta')}</label>
+     <input id="cfgDescriptor" maxlength="22" value="${esc(c.payments.statementDescriptor)}"></div>
+   </div>
+   <button class="btn save" onclick="savePayments()">${x('Save payment settings','Guardar pagos')}</button>
+   <h3 style="margin-top:22px">${x('Fees, plain and simple','Tarifas, claro y simple')}</h3>
+   <p class="hint">${x('TruckHop: 0% commission on your sales. 1% platform fee on prepaid in-app orders only. Stripe processing ≈2.9% + 30¢ per card charge. Pay-at-pickup orders: no TruckHop fee, no Stripe fee.',
+     'TruckHop: 0% de comisión en tus ventas. 1% solo en pedidos prepagados en la app. Stripe ≈2.9% + 30¢ por cargo. Pago al recoger: sin tarifa TruckHop ni Stripe.')}</p>
+   <table class="feetable">
+    <tr><td>${x('Example: Crab And Shrimp Box','Ejemplo: Caja Crab And Shrimp')}</td><td>${money(exSub)}</td></tr>
+    <tr><td>${x('Tax 8.25% (customer pays)','Impuesto 8.25% (paga el cliente)')}</td><td>${money(exTax)}</td></tr>
+    <tr><td><b>${x('Customer pays','Cliente paga')}</b></td><td>${money(exTotal)}</td></tr>
+    <tr><td>Stripe ≈2.9% + 30¢</td><td>−${money(exStripe)}</td></tr>
+    <tr><td>TruckHop 1% (${x('prepaid only','solo prepagado')})</td><td>−${money(exHop)}</td></tr>
+    <tr><td><b>${x('Truck receives (before tax remittance)','Truck recibe (antes de remitir impuesto)')}</b></td><td>${money(exTruck)}</td></tr>
+   </table>
+  </div>
+  <div class="dashpanel cfg"><h3>👥 ${x('Team','Equipo')}</h3>
+   <div class="dashrow"><span><b>${x('Owner','Dueño')}</b> — ${x('everything: kitchen, dashboard, menu, settings, payments','todo: cocina, panel, menú, ajustes, pagos')}</span>
+    <span class="badge ${c.team.ownerPinChanged?'open':'soon'}">${c.team.ownerPinChanged?x('PIN set by you','PIN tuyo'):x('Demo PIN','PIN demo')}</span></div>
+   <div class="cfggrid"><div><label>${x('New owner PIN (4–6 digits)','Nuevo PIN del dueño (4–6 dígitos)')}</label>
+     <input id="cfgPin-owner" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"></div>
+    <div><label>&nbsp;</label><button class="btn save" onclick="changePin('owner')">${x('Change owner PIN','Cambiar PIN del dueño')}</button></div></div>
+   <div class="dashrow"><span><b>${x('Crew','Equipo')}</b> — ${x('kitchen only: advance orders, pause, sold out, close intake','solo cocina: avanzar pedidos, pausar, agotados, cerrar pedidos')}</span>
+    <span class="badge ${c.team.crewPinChanged?'open':'soon'}">${c.team.crewPinChanged?x('PIN set by you','PIN tuyo'):x('Demo PIN','PIN demo')}</span></div>
+   <div class="cfggrid"><div><label>${x('New crew PIN (4–6 digits)','Nuevo PIN del equipo (4–6 dígitos)')}</label>
+     <input id="cfgPin-crew" type="password" inputmode="numeric" autocomplete="off" placeholder="••••"></div>
+    <div><label>&nbsp;</label><button class="btn save" onclick="changePin('crew')">${x('Change crew PIN','Cambiar PIN del equipo')}</button></div></div>
+   <div class="hint">⚠️ ${x('Change both demo PINs before the pilot. Current PINs are never shown.','Cambia ambos PIN demo antes del piloto. Los PIN actuales nunca se muestran.')}</div>
+  </div>
+  <div class="dashpanel cfg"><h3>🔔 ${x('Notifications','Notificaciones')}</h3>
+   <label class="toggle"><input id="cfgSms" type="checkbox" ${c.notifications.smsEnabled?'checked':''}>
+    <span>${x('Text customers order updates (confirmed / preparing / ready)','Mensajes al cliente (confirmado / preparando / listo)')}</span></label>
+   <div class="hint">${t().smsNote}</div>
+   <label>${x('Owner email (order + payout notices)','Correo del dueño (avisos de pedidos y depósitos)')}</label>
+   <input id="cfgOwnerEmail" type="email" value="${esc(c.notifications.ownerEmail)}" placeholder="owner@example.com">
+   <label class="toggle"><input id="cfgSound" type="checkbox" ${c.notifications.soundDefault?'checked':''}>
+    <span>${x('Sound alert on new orders (default on)','Alerta de sonido en pedidos nuevos')}</span></label>
+   <button class="btn save" onclick="saveNotifications()">${x('Save notifications','Guardar notificaciones')}</button>
+  </div>
+  <div class="dashpanel cfg"><h3>🎨 ${t().template}</h3><p class="hint" style="margin-top:0">${t().templateNote}</p>
    <div class="tplgrid">${['classic','bold','minimal'].map(k=>`
     <button class="tplcard ${tpl===k?'on':''}" onclick="setTemplate('${k}')">
      <div class="swatch" style="background:${sw[k]}"></div>
      <b>${t().tpl[k][0]}</b>${tpl===k?` <span class="badge open">${t().current}</span>`:''}
      <p>${t().tpl[k][1]}</p></button>`).join('')}
    </div></div>
-  <div class="dashpanel"><h3>${t().payment}</h3><p style="color:#9aa1ad;margin:0">${t().paymentNote}</p></div>
-  <div class="dashpanel"><h3>${t().sms}</h3><p style="color:#9aa1ad;margin:0">${t().smsNote}</p></div>`;
+  <div class="dashpanel cfg"><h3>⭐ TruckHop ${x('subscription','suscripción')}</h3>
+   <div class="dashrow"><span><b>Founding plan</b> — $39/${x('mo','mes')}</span>
+    <span class="badge soon">${x('Trial / demo — no charge','Prueba / demo — sin cargo')}</span></div>
+   <div class="dashrow"><span>${x('Commission on your sales','Comisión en tus ventas')}</span><b>0%</b></div>
+   <div class="dashrow"><span>${x('Prepaid in-app orders','Pedidos prepagados en la app')}</span><b>1%</b></div>
+   <div class="hint">${x('No card on file, nothing charged during demo/pilot setup.','Sin tarjeta registrada, sin cargos durante demo/configuración del piloto.')}</div>
+  </div>`;
 }
-function setOpTab(tab){opTab=tab;if(tab==='dashboard')fetchStats();render()}
+function setOpTab(tab){opTab=tab;if(tab==='dashboard')fetchStats();
+ if(tab==='settings'&&!opConfig)fetchConfig();render()}
 function renderOp(){
  if(!opSession){
   $('#app').innerHTML=`<div class="wrap" style="max-width:480px"><div class="panel" style="margin-top:24px">
@@ -574,7 +770,7 @@ async function opSignin(){
 }
 async function opSignout(){
  await fetch('/api/operator/signout',{method:'POST',headers:authH()});
- opSession=null;opToken=null;localStorage.removeItem('th_op_token');orders=[];opStats=null;opTab='kitchen';connectEvents();render();
+ opSession=null;opToken=null;localStorage.removeItem('th_op_token');orders=[];opStats=null;opConfig=null;cfgPayMode=null;opTab='kitchen';connectEvents();render();
 }
 async function opPost(path,payload){
  const r=await fetch(path,{method:'POST',headers:{'Content-Type':'application/json',...authH()},
