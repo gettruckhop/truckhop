@@ -4,7 +4,7 @@ async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.js
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
  const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('6 live, 4 coming soon',trucks.data.trucks.filter(t=>t.live).length===6);
+ ok('7 live, 3 coming soon',trucks.data.trucks.filter(t=>t.live).length===7);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -27,7 +27,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const crossPause=await post('/api/pause',{truckId:'crab-trap',paused:true},cocinaOwner.data.token);
  ok('cross-truck pause blocked (403)',crossPause.status===403);
  // --- Orders (guest public, operator scoped) ---
- const soon=await post('/api/orders',{truckId:'stack-roll',name:'X',idempotencyKey:'t-soon',items:[{name:'x',qty:1}]});
+ const soon=await post('/api/orders',{truckId:'olive-ember',name:'X',idempotencyKey:'t-soon',items:[{name:'x',qty:1}]});
  ok('coming-soon cannot order',soon.status===403);
  const key='test-'+Date.now();
  const order=await post('/api/orders',{truckId:'la-cocina',name:'Vision QA',payMode:'sandbox-card',idempotencyKey:key,items:[{name:'Al Pastor Tacos (3)',qty:1},{name:'Agua Fresca',qty:1}]});
@@ -229,6 +229,38 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('Jamaica Mike Ask item order rejected (400)',jmAsk.status===400&&/ask the truck/.test(jmAsk.data.error));
  const jmCross=await j('/api/orders?truck=jamaica-mike',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
  ok('cross-truck into Jamaica Mike queue blocked (403)',jmCross.status===403);
+
+ // --- 53 Craft Barbecue (Dec 12, 2026) ---
+ const bbq=trucks.data.trucks.find(t=>t.id==='53-craft');
+ ok('53 Craft live, Forney address/phone, both pay',!!bbq&&bbq.live===true
+   &&bbq.address==='7200 FM 741, Forney, TX 75126'&&bbq.phone==='(214) 709-6000'&&bbq.paymentMode==='both');
+ ok('53 Craft categories',JSON.stringify(bbq.categories)
+   ===JSON.stringify(['Most Ordered','Plates & Platters','Meats','Sides','Sandwiches & Potatoes','Desserts & Drinks']));
+ const bp=n=>bbq.menu.find(m=>m.name===n)?.price;
+ ok('53 Craft direct prices',bp('53 Sampler')===48&&bp('Skeeter')===75&&bp('Prime Brisket (1/2 lb)')===19
+   &&bp('Pork Spare Ribs (1/2 lb)')===14&&bp('Turkey Breast (1/2 lb)')===15
+   &&bp('Pork Belly Burnt Ends (1/2 lb)')===16.50&&bp('Half Chicken')===12&&bp('Sausage Link')===7.50
+   &&bp('Mac & Cheese')===4.75&&bp('Mississippi Yam')===8.50&&bp('Brisket Mac')===9.75
+   &&bp('Brisket Potato')===16.50&&bp('Sliced Beef Sandwich')===17.50&&bp('Peach Cobbler')===6
+   &&bp('1 Meat Plate')===23&&bp('2 Meat Plate')===28&&bp('3 Meat Plate')===35&&bp('Half Chicken Plate')===20);
+ ok('53 Craft featured = sampler/skeeter/brisket/3 meat',
+   JSON.stringify(bbq.menu.filter(m=>m.featured).map(m=>m.name).sort())
+   ===JSON.stringify(['3 Meat Plate','53 Sampler','Prime Brisket (1/2 lb)','Skeeter']));
+ ok('53 Craft Sat hours only, Christmas preorder in desc',
+   JSON.stringify(bbq.hoursByDay)===JSON.stringify([null,null,null,null,null,null,[11,18]])
+   &&/Dec 18/.test(bbq.desc)&&/Dec 23\/25/.test(bbq.desc));
+ ok('53 Craft unique keys, every item cat/desc/label',new Set(bbq.menu.map(m=>m.name)).size===bbq.menu.length
+   &&bbq.menu.every(m=>m.cat&&m.desc&&m.label));
+ const bbqOwner=await post('/api/operator/signin',{truckId:'53-craft',pin:'8046'});
+ ok('53 Craft owner PIN sign-in (seed-merged)',bbqOwner.status===200&&bbqOwner.data.role==='owner');
+ const bbqCrew=await post('/api/operator/signin',{truckId:'53-craft',pin:'2917'});
+ ok('53 Craft crew PIN sign-in',bbqCrew.status===200&&bbqCrew.data.role==='crew');
+ const bbqOrder=await post('/api/orders',{truckId:'53-craft',name:'53 QA',payMode:'pay-at-pickup',
+   idempotencyKey:'test-53-'+Date.now(),items:[{name:'53 Sampler',qty:1},{name:'Soda',qty:2}]});
+ ok('53 Craft pay-at-pickup order, server pricing ($48+$3)',bbqOrder.status===201
+   &&bbqOrder.data.order.subtotal===51&&bbqOrder.data.order.payment.status==='due-at-pickup');
+ const bbqCross=await j('/api/orders?truck=53-craft',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
+ ok('cross-truck into 53 Craft queue blocked (403)',bbqCross.status===403);
 
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
