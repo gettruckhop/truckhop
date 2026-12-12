@@ -4,7 +4,7 @@ async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.js
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
  const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('4 live, 6 coming soon',trucks.data.trucks.filter(t=>t.live).length===4);
+ ok('5 live, 5 coming soon',trucks.data.trucks.filter(t=>t.live).length===5);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -148,6 +148,49 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    &&chickCatering.data.order.items[0].cat==='Catering');
  const chickCross=await j('/api/orders?truck=chick-n-headz',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
  ok('cross-truck into Chick queue blocked (403)',chickCross.status===403);
+ // --- Don Leon Tacos (Dec 12, 2026) ---
+ const dl=trucks.data.trucks.find(t=>t.id==='don-leon');
+ ok('Don Leon live, Forney address/phone/rating, Spanish-first, both pay',
+   !!dl&&dl.live===true&&dl.address==='7200 FM 741, Forney, TX 75126'
+   &&dl.phone==='(469) 655-2734'&&dl.rating==='4.7'&&dl.reviews===49
+   &&dl.defaultLang==='es'&&dl.paymentMode==='both');
+ ok('Don Leon categories',JSON.stringify(dl.categories)
+   ===JSON.stringify(['Most Ordered','Tacos','Quesabirria','Quesadillas, Burritos & Tortas','Sides & Drinks']));
+ const dp=n=>dl.menu.find(m=>m.name===n)?.price;
+ ok('Don Leon taco prices (direct)',dp('Street Taco Chicken')===2.75&&dp('Street Taco Pastor')===2.75
+   &&dp('Street Taco Beefsteak')===2.75&&dp('Street Taco Birria')===2.99
+   &&dp('3 Tacos Plate')===11.99&&dp('5 Tacos Plate')===14.99);
+ ok('Don Leon quesabirria prices',dp('Quesabirria (1)')===3.99
+   &&dp('Quesabirria (2) Plate')===11.49&&dp('Quesabirria (3) Plate')===14.99);
+ ok('Don Leon quesadilla/burrito/torta prices',dp('Quesadilla Chicken')===11.99
+   &&dp('Quesadilla Pastor')===11.99&&dp('Quesadilla Beefsteak')===11.99
+   &&dp('Quesadilla Birria')===14.99&&dp('Burrito')===10.99
+   &&dp('Torta with Fries')===13.99&&dp('Birria Torta')===14.99);
+ ok('Don Leon sides/drinks prices',dp('Elote')===5.75&&dp('Kids Nuggets')===8.99
+   &&dp('Kids Quesadilla')===7.99&&dp('Rice')===3.99&&dp('Beans')===3.99
+   &&dp('Fries')===2.99&&dp('Churros Cajeta (2 pc)')===3.49&&dp('Consommé')===1.50
+   &&dp('Mexican Coke')===3.99&&dp('Jarritos')===3.25&&dp('Water')===1.50);
+ ok('Don Leon featured = quesabirria 3, 5 tacos, pastor, burrito',
+   JSON.stringify(dl.menu.filter(m=>m.featured).map(m=>m.name).sort())
+   ===JSON.stringify(['5 Tacos Plate','Burrito','Quesabirria (3) Plate','Street Taco Pastor']));
+ ok('Don Leon hours Tue-Thu 11:30-8, Fri-Sat 11:30-8:30, Sun 12-7, Mon closed',
+   JSON.stringify(dl.hoursByDay)===JSON.stringify([[12,19],null,[11.5,20],[11.5,20],[11.5,20],[11.5,20.5],[11.5,20.5]]));
+ ok('Don Leon unique keys, every item cat/desc/img/label',
+   new Set(dl.menu.map(m=>m.name)).size===dl.menu.length
+   &&dl.menu.every(m=>m.cat&&m.desc&&m.img&&m.label));
+ const dlOwner=await post('/api/operator/signin',{truckId:'don-leon',pin:'4827'});
+ ok('Don Leon owner PIN sign-in (seed-merged)',dlOwner.status===200&&dlOwner.data.role==='owner');
+ const dlCrew=await post('/api/operator/signin',{truckId:'don-leon',pin:'6193'});
+ ok('Don Leon crew PIN sign-in',dlCrew.status===200&&dlCrew.data.role==='crew');
+ const dlOrder=await post('/api/orders',{truckId:'don-leon',name:'DL QA',payMode:'pay-at-pickup',lang:'es',
+   idempotencyKey:'test-dl-'+Date.now(),items:[{name:'Quesabirria (3) Plate',qty:1},{name:'Jarritos',qty:1}]});
+ ok('Don Leon pay-at-pickup order, server pricing ($14.99+$3.25)',
+   dlOrder.status===201&&dlOrder.data.order.subtotal===18.24
+   &&dlOrder.data.order.payment.status==='due-at-pickup'
+   &&dlOrder.data.order.items[0].cat==='Quesabirria');
+ const dlCross=await j('/api/orders?truck=don-leon',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
+ ok('cross-truck into Don Leon queue blocked (403)',dlCross.status===403);
+
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
  ok('crew marks sold out',so.status===200&&so.data.soldOut.includes('Elote'));

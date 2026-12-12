@@ -117,12 +117,53 @@ module.exports=[
  M('Peach Cobbler (Catering)',45.00,'Catering preorder: peach cobbler. Christmas catering — order by Dec 19.','Catering','chicknheadz-cobbler',{label:'Peach Cobbler',badge:'Catering preorder'}),
  M('Soul Rolls Dozen (Catering)',72.00,'Catering preorder: soul rolls by the dozen. Christmas catering — order by Dec 19.','Catering','chicknheadz-tenders',{label:'Soul Rolls (dozen)',badge:'Catering preorder'}),
  M('Mac and Chz Half (Catering)',45.00,'Catering preorder: mac and cheese, half pan. Christmas catering — order by Dec 19.','Catering','chicknheadz-cornbread',{label:'Mac and Chz (half pan)',badge:'Catering preorder'})]},
+// Don Leon Tacos (Forney, 741 park) — visited earlier, built Dec 12, 2026
+// while Darren in parking lot. Direct prices (Chowbus); DoorDash/Uber Eats
+// marked up ~23% — direct-price pitch. Spanish-first.
+{id:'don-leon',img:'/img/don-leon-hero.jpg',name:'Don Leon Tacos',cuisine:'Tacos · Quesabirria',live:true,emoji:'🦁',color:'#b7791f',
+ desc:'Tacos callejeros, quesabirria con consomé, burritos y tortas en Forney. Precios directos, sin el recargo de las apps. Pide por adelantado y recoge sin fila.',
+ location:'7200 FM 741, Forney, TX 75126',address:'7200 FM 741, Forney, TX 75126',phone:'(469) 655-2734',
+ hours:'Mar–Jue 11:30 AM–8 PM · Vie–Sáb 11:30 AM–8:30 PM · Dom 12–7 PM · Lun cerrado',
+ hoursByDay:[[12,19],null,[11.5,20],[11.5,20],[11.5,20],[11.5,20.5],[11.5,20.5]],
+ prep:15,rating:'4.7',reviews:49,stripeAccount:null,paymentMode:'both',defaultLang:'es',
+ categories:['Most Ordered','Tacos','Quesabirria','Quesadillas, Burritos & Tortas','Sides & Drinks'],
+ menu:[
+ // Tacos — cebolla, cilantro, limón, salsas y chile toreado
+ M('Street Taco Chicken',2.75,'Taco de pollo con cebolla, cilantro, limón, salsas y chile toreado','Tacos','donleon-tacos',{label:'Taco de Pollo'}),
+ M('Street Taco Pastor',2.75,'Taco al pastor con cebolla, cilantro, limón, salsas y chile toreado','Tacos','donleon-tacos',{label:'Taco al Pastor',featured:true,most:true}),
+ M('Street Taco Beefsteak',2.75,'Taco de bistec con cebolla, cilantro, limón, salsas y chile toreado','Tacos','donleon-tacos',{label:'Taco de Bistec'}),
+ M('Street Taco Birria',2.99,'Taco de birria con cebolla, cilantro, limón, salsas y chile toreado','Tacos','donleon-quesabirria',{label:'Taco de Birria',most:true}),
+ M('3 Tacos Plate',11.99,'3 tacos con arroz y frijoles','Tacos','donleon-tacos',{label:'Plato de 3 Tacos',most:true}),
+ M('5 Tacos Plate',14.99,'5 tacos con arroz y frijoles','Tacos','donleon-tacos',{label:'Plato de 5 Tacos',featured:true,most:true}),
+ // Quesabirria
+ M('Quesabirria (1)',3.99,'Quesabirria individual con queso','Quesabirria','donleon-quesabirria',{label:'Quesabirria'}),
+ M('Quesabirria (2) Plate',11.49,'2 quesabirrias con arroz y frijoles','Quesabirria','donleon-quesabirria',{label:'2 Quesabirrias + Arroz y Frijoles',most:true}),
+ M('Quesabirria (3) Plate',14.99,'3 quesabirrias con arroz y frijoles','Quesabirria','donleon-quesabirria',{label:'3 Quesabirrias + Arroz y Frijoles',featured:true,most:true,badge:'#1 Best seller'}),
+ // Quesadillas, Burritos & Tortas
+ M('Quesadilla Chicken',11.99,'Quesadilla de pollo','Quesadillas, Burritos & Tortas','donleon-quesadilla',{label:'Quesadilla de Pollo'}),
+ M('Quesadilla Pastor',11.99,'Quesadilla al pastor','Quesadillas, Burritos & Tortas','donleon-quesadilla',{label:'Quesadilla al Pastor'}),
+ M('Quesadilla Beefsteak',11.99,'Quesadilla de bistec','Quesadillas, Burritos & Tortas','donleon-quesadilla',{label:'Quesadilla de Bistec'}),
+ M('Quesadilla Birria',14.99,'Quesadilla de birria','Quesadillas, Burritos & Tortas','donleon-quesabirria',{label:'Quesadilla de Birria'}),
+ M('Burrito',10.99,'Burrito con tu carne favorita','Quesadillas, Burritos & Tortas','donleon-burrito',{label:'Burrito',featured:true,most:true}),
+ M('Torta with Fries',13.99,'Torta con papas fritas','Quesadillas, Burritos & Tortas','donleon-burrito',{label:'Torta con Papas'}),
+ M('Birria Torta',14.99,'Torta de birria con papas fritas','Quesadillas, Burritos & Tortas','donleon-quesabirria',{label:'Torta de Birria'}),
+ // Sides & Drinks
+ M('Elote',5.75,'Elote preparado','Sides & Drinks','donleon-elote'),
+ M('Kids Nuggets',8.99,'Nuggets para niños','Sides & Drinks','donleon-sides',{label:'Nuggets (Niños)'}),
+ M('Kids Quesadilla',7.99,'Quesadilla para niños','Sides & Drinks','donleon-quesadilla',{label:'Quesadilla (Niños)'}),
+ M('Rice',3.99,'Arroz','Sides & Drinks','donleon-sides',{label:'Arroz'}),
+ M('Beans',3.99,'Frijoles','Sides & Drinks','donleon-sides',{label:'Frijoles'}),
+ M('Fries',2.99,'Papas fritas','Sides & Drinks','donleon-sides',{label:'Papas Fritas'}),
+ M('Churros Cajeta (2 pc)',3.49,'2 churros rellenos de cajeta','Sides & Drinks','donleon-sides',{label:'Churros de Cajeta (2)'}),
+ M('Consommé',1.50,'Consomé de birria para dippear','Sides & Drinks','donleon-quesabirria'),
+ M('Mexican Coke',3.99,'Coca-Cola mexicana','Sides & Drinks','donleon-drinks',{label:'Coca Mexicana'}),
+ M('Jarritos',3.25,'Jarritos de sabores','Sides & Drinks','donleon-drinks'),
+ M('Water',1.50,'Agua embotellada','Sides & Drinks','donleon-drinks',{label:'Agua'})]},
 ...[
  ['smokin-q','Smokin’ Q BBQ','BBQ · Brisket','🪵','#8a4b2a','Slow-smoked brisket, ribs and loaded potatoes.'],
  ['stack-roll','Stack & Roll','Burgers · Shakes','🍔','#FFC531','Smashed burgers, crinkle fries, hand-spun shakes.'],
  ['olive-ember','Olive & Ember','Mediterranean','🫒','#5b7a3a','Shawarma, falafel and fresh pita from the grill.'],
  ['sweet-hop','The Sweet Hop','Desserts','🍦','#e58bb1','Soft serve, churros and seasonal sundaes.'],
  ['noodle-van','Noodle Van','Asian Fusion','🍜','#3a6ea5','Hand-pulled noodles and bao, made to order.'],
- ['green-mile','Green Mile Kitchen','Fresh · Vegan','🥗','#2FA84F','Grain bowls, salads and cold-pressed juices.'],
 ].map(([id,name,cuisine,emoji,color,desc])=>({id,img:'/img/'+id+'-hero.jpg',name,cuisine,emoji,color,desc,live:false,location:'DFW — location coming soon',address:'DFW — location coming soon',phone:null,hours:'Coming soon',prep:15,rating:'Coming soon',stripeAccount:null,paymentMode:'prepay',categories:[],menu:[]}))
 ];
