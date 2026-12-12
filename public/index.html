@@ -1,0 +1,130 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TruckHop — Order ahead. Skip the line.</title>
+<style>
+:root{--orange:#F04E23;--green:#2FA84F;--char:#22252A;--cream:#FFF8F0;--yellow:#FFC531}
+*{box-sizing:border-box}body{margin:0;font-family:-apple-system,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;background:var(--cream);color:var(--char)}
+header{background:var(--char);color:#fff;padding:14px 18px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:5}
+header img{width:40px;height:40px;border-radius:10px;background:#fff}
+.brand{font-size:24px;font-weight:900;letter-spacing:-.5px}.brand span{color:var(--orange)}
+.tag{font-size:12px;opacity:.75}
+.sp{flex:1}.pill{border:1px solid #555;color:#fff;background:transparent;border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer}
+.pill.on{background:var(--orange);border-color:var(--orange)}
+.hero{background:linear-gradient(135deg,var(--orange),#c93a15);color:#fff;padding:34px 18px 26px}
+.hero h1{margin:0;font-size:34px;line-height:1.1}.hero p{opacity:.92;max-width:560px}
+.wrap{max-width:1080px;margin:0 auto;padding:18px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
+.card{background:#fff;border-radius:18px;overflow:hidden;box-shadow:0 4px 18px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent}
+.card:hover{border-color:var(--orange)}
+.banner{height:110px;display:flex;align-items:center;justify-content:center;font-size:56px}
+.card .b{padding:14px}.card h3{margin:0 0 2px;font-size:19px}.cuisine{color:var(--orange);font-weight:800;font-size:13px;text-transform:uppercase;letter-spacing:.4px}
+.meta{font-size:13px;color:#666;margin-top:6px;line-height:1.5}
+.badge{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800}
+.open{background:#e3f5e9;color:#177245}.soon{background:#fff3d6;color:#8a6400}.paused{background:#fde3dc;color:#b02a0d}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:12px;padding:13px 20px;font-size:16px;font-weight:800;cursor:pointer;width:100%}
+.btn.green{background:var(--green)}.btn:disabled{opacity:.45}
+.item{display:flex;gap:12px;background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 2px 8px rgba(0,0,0,.06);align-items:center}
+.qty{display:flex;align-items:center;gap:10px}.qty button{width:34px;height:34px;border-radius:50%;border:2px solid var(--orange);background:#fff;color:var(--orange);font-size:18px;font-weight:900;cursor:pointer}
+input{width:100%;padding:13px;border:2px solid #ddd;border-radius:12px;font-size:16px;margin:6px 0 12px}
+.panel{background:#fff;border-radius:18px;padding:20px;box-shadow:0 4px 18px rgba(0,0,0,.08)}
+.code{font-size:52px;font-weight:900;letter-spacing:8px;color:var(--orange);text-align:center}
+.status{font-size:20px;font-weight:900;text-align:center}
+.order{background:#fff;border-radius:16px;padding:16px;margin:12px 0;box-shadow:0 3px 12px rgba(0,0,0,.08);border-left:8px solid var(--yellow)}
+.order.ready{border-color:var(--green)}.order.picked_up{opacity:.55;border-color:#bbb}
+footer{padding:26px 18px;text-align:center;color:#888;font-size:13px}
+h2.cat{margin:22px 0 4px}.back{background:none;border:0;color:var(--orange);font-weight:800;font-size:16px;cursor:pointer;padding:0}
+.note{background:#fff3d6;border-radius:12px;padding:12px;font-size:14px;margin:12px 0}
+.row{display:flex;justify-content:space-between;padding:4px 0}
+@media(max-width:560px){.hero h1{font-size:27px}}
+</style></head><body>
+<header><img src="/logo.png" alt=""><div><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
+<div class="sp"></div>
+<button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
+<button class="pill" id="custBtn" onclick="setView('customer')">Customer</button>
+<button class="pill" id="opBtn" onclick="setView('operator')">Operator</button></header>
+<div id="app"></div>
+<footer>TruckHop · gettruckhop.com · Build v4 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.</footer>
+<script>
+let lang=localStorage.th_lang||'en', view=new URLSearchParams(location.search).get('view')||'customer';
+let trucks=[],cart={},current=null,lastOrder=null,opTruck='crab-trap',orders=[];
+const T={en:{tag:'Order ahead. Skip the line.',hero:'Your favorite trucks, ready when you are.',herop:'Order and pay ahead, walk up to the window, grab your food. No line, no texting orders back and forth.',open:'Ordering open',soon:'Coming soon',paused:'Paused',order:'Order ahead',checkout:'Checkout',name:'Pickup name',pay:'Pay (sandbox test card 4242)',total:'Total',sub:'Subtotal',tax:'Tax (8.25%)',ready:'Your order is READY for pickup!',preparing:'The truck is preparing your order…',new:'Order received — auto-accepted',picked:'Picked up. Enjoy!',code:'Show this code at the window',queue:'Operator queue',pause:'Pause orders',resume:'Resume orders',advance:{new:'Start preparing',preparing:'Mark ready',ready:'Picked up'},check:'Check order status',enterCode:'Enter pickup code',sandbox:'Sandbox checkout: test card 4242 only. No real charge.',fee:'TruckHop takes 0% of sales on subscription; prepaid orders carry a 1% platform fee.'},
+es:{tag:'Pide por adelantado. Sin fila.',hero:'Tus trucks favoritos, listos cuando tú llegues.',herop:'Pide y paga por adelantado, llega a la ventana y recoge tu comida. Sin fila, sin mensajes de ida y vuelta.',open:'Pedidos abiertos',soon:'Muy pronto',paused:'Pausado',order:'Pedir por adelantado',checkout:'Pagar',name:'Nombre para recoger',pay:'Pagar (tarjeta de prueba 4242)',total:'Total',sub:'Subtotal',tax:'Impuesto (8.25%)',ready:'¡Tu pedido está LISTO para recoger!',preparing:'El truck está preparando tu pedido…',new:'Pedido recibido — aceptado automáticamente',picked:'Recogido. ¡Buen provecho!',code:'Muestra este código en la ventana',queue:'Cola del operador',pause:'Pausar pedidos',resume:'Reanudar pedidos',advance:{new:'Empezar a preparar',preparing:'Marcar listo',ready:'Recogido'},check:'Ver estado del pedido',enterCode:'Código de recogida',sandbox:'Pago sandbox: solo tarjeta de prueba 4242. Sin cargo real.',fee:'TruckHop cobra 0% de ventas en suscripción; pedidos prepagados tienen 1% de tarifa.'}};
+const t=()=>T[lang], $=s=>document.querySelector(s), money=n=>'$'+n.toFixed(2);
+function toggleLang(){lang=lang==='en'?'es':'en';localStorage.th_lang=lang;render()}
+function setView(v){view=v;history.replaceState(null,'','?view='+v);render()}
+async function load(){trucks=(await(await fetch('/api/trucks')).json()).trucks;orders=(await(await fetch('/api/orders')).json()).orders;render()}
+function badge(tr){return tr.live?(tr.paused?`<span class="badge paused">${t().paused}</span>`:`<span class="badge open">● ${t().open}</span>`):`<span class="badge soon">${t().soon}</span>`}
+function render(){
+ $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
+ $('#custBtn').className='pill'+(view==='customer'?' on':'');$('#opBtn').className='pill'+(view==='operator'?' on':'');
+ if(view==='operator')return renderOp();
+ if(lastOrder)return renderStatus(lastOrder);
+ if(current)return renderTruck();
+ $('#app').innerHTML=`<div class="hero"><h1>${t().hero}</h1><p>${t().herop}</p></div><div class="wrap">
+ <div class="grid">${trucks.map(tr=>`<div class="card" onclick="openTruck('${tr.id}')">
+  <div class="banner" style="background:${tr.color}22">${tr.emoji}</div><div class="b">
+  <div class="cuisine">${tr.cuisine}</div><h3>${tr.name}</h3>${badge(tr)}
+  <div class="meta">${tr.desc}<br>📍 ${tr.location}<br>🕐 ${tr.hours}</div></div></div>`).join('')}</div>
+ <div class="panel" style="margin-top:22px"><h3>${t().check}</h3>
+ <input id="codeIn" placeholder="${t().enterCode}" style="text-transform:uppercase">
+ <button class="btn green" onclick="checkCode()">${t().check}</button></div></div>`;
+}
+function openTruck(id){current=trucks.find(x=>x.id===id);cart={};render()}
+function renderTruck(){const tr=current;let cats=[...new Set(tr.menu.map(m=>m.cat))];
+ const items=Object.entries(cart).filter(([,q])=>q>0);
+ const sub=items.reduce((s,[n,q])=>s+tr.menu.find(m=>m.name===n).price*q,0);
+ $('#app').innerHTML=`<div class="wrap"><button class="back" onclick="current=null;render()">← All trucks</button>
+ <div class="banner" style="background:${tr.color}22;border-radius:18px;margin:12px 0">${tr.emoji}</div>
+ <div class="cuisine">${tr.cuisine}</div><h1 style="margin:4px 0">${tr.name}</h1>${badge(tr)}
+ <p>${tr.desc}</p><div class="meta">📍 ${tr.location}<br>🕐 ${tr.hours} · ⏱ ~${tr.prep} min prep</div>
+ ${!tr.live?`<div class="note"><b>${t().soon}.</b> This truck is joining TruckHop — ordering opens at launch.</div>`:''}
+ ${cats.map(c=>`<h2 class="cat">${c}</h2>${tr.menu.filter(m=>m.cat===c).map(m=>`
+  <div class="item"><div style="flex:1"><b>${m.name}</b><div class="meta">${m.desc}</div><b>${money(m.price)}</b></div>
+  <div class="qty"><button onclick="qty('${m.name.replace(/'/g,"\\'")}',-1)">−</button><b>${cart[m.name]||0}</b><button onclick="qty('${m.name.replace(/'/g,"\\'")}',1)">+</button></div></div>`).join('')}`).join('')}
+ ${tr.live?`<div class="panel"><div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
+ <div class="row"><span>${t().tax}</span><b>${money(sub*.0825)}</b></div>
+ <div class="row" style="font-size:19px"><span>${t().total}</span><b>${money(sub*1.0825)}</b></div>
+ <div class="note">${t().sandbox}<br>${t().fee}</div>
+ <label>${t().name}</label><input id="pname" placeholder="e.g. Darren">
+ <button class="btn" ${items.length?'':'disabled'} onclick="checkout()">${t().pay} · ${money(sub*1.0825)}</button></div>`:''}
+ </div>`;}
+function qty(n,d){cart[n]=Math.max(0,(cart[n]||0)+d);renderTruck()}
+let idem=null;
+async function checkout(){const name=$('#pname').value.trim();if(!name)return alert(t().name);
+ idem=idem||crypto.randomUUID();
+ const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({truckId:current.id,name,payMode:'sandbox-card',idempotencyKey:idem,
+   items:Object.entries(cart).filter(([,q])=>q>0).map(([name,qty])=>({name,qty}))})});
+ const d=await r.json();if(!r.ok)return alert(d.error);
+ lastOrder=d.order;idem=null;render();}
+function renderStatus(o){const msg={new:t().new,preparing:t().preparing,ready:t().ready,picked_up:t().picked}[o.status];
+ $('#app').innerHTML=`<div class="wrap"><div class="panel" style="text-align:center">
+ <div class="cuisine">${o.truckName} · ${o.id}</div><div class="status">${msg}</div>
+ <div class="code">${o.code}</div><p>${t().code}<br><b>${o.name}</b> · ${money(o.total)} · ${o.payment.status}</p>
+ <p>${o.items.map(i=>i.qty+'× '+i.name).join('<br>')}</p>
+ <button class="btn green" onclick="lastOrder=null;current=null;load()">${t().order}</button></div></div>`;}
+async function checkCode(){const c=$('#codeIn').value.trim().toUpperCase();if(!c)return;
+ const r=await fetch('/api/status/'+c);if(!r.ok)return alert('Order not found');
+ lastOrder=(await r.json()).order;render();}
+function renderOp(){const tr=trucks.find(x=>x.id===opTruck);
+ const list=orders.filter(o=>o.truckId===opTruck&&o.status!=='picked_up').concat(orders.filter(o=>o.truckId===opTruck&&o.status==='picked_up').slice(-3));
+ $('#app').innerHTML=`<div class="wrap"><h1>${t().queue}</h1>
+ <select onchange="opTruck=this.value;render()" style="padding:12px;border-radius:12px;font-size:16px;width:100%">
+ ${trucks.filter(x=>x.live).map(x=>`<option value="${x.id}" ${x.id===opTruck?'selected':''}>${x.emoji} ${x.name}</option>`).join('')}</select>
+ <div style="margin:14px 0"><button class="btn ${tr.paused?'green':''}" onclick="pause()">${tr.paused?t().resume:t().pause}</button></div>
+ ${list.length?list.slice().reverse().map(o=>`<div class="order ${o.status}">
+  <b>${o.id} · ${o.code}</b> — ${o.name} · ${money(o.total)} · ${o.payment.status}<br>
+  ${o.items.map(i=>i.qty+'× '+i.name).join(', ')}<br><span class="meta">${new Date(o.createdAt).toLocaleTimeString()} · ${o.status}</span>
+  ${o.status!=='picked_up'?`<button class="btn green" style="margin-top:10px" onclick="advance('${o.id}')">${t().advance[o.status]}</button>`:''}
+ </div>`).join(''):'<div class="panel">No orders yet. New orders appear here instantly — no refresh needed.</div>'}
+ </div>`;}
+async function advance(id){await fetch(`/api/orders/${id}/advance`,{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});load()}
+async function pause(){const tr=trucks.find(x=>x.id===opTruck);
+ await fetch('/api/pause',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({truckId:opTruck,paused:!tr.paused})});load()}
+// Live sync across devices/sessions
+const es=new EventSource('/api/events');
+es.addEventListener('order',e=>{const o=JSON.parse(e.data);
+ const i=orders.findIndex(x=>x.id===o.id);i>=0?orders[i]=o:orders.push(o);
+ if(lastOrder&&lastOrder.id===o.id)lastOrder=o;render();});
+es.addEventListener('pause',()=>load());
+load();
+</script></body></html>
