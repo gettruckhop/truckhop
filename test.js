@@ -4,7 +4,7 @@ async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.js
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
  const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('3 live, 7 coming soon',trucks.data.trucks.filter(t=>t.live).length===3);
+ ok('4 live, 6 coming soon',trucks.data.trucks.filter(t=>t.live).length===4);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -97,6 +97,57 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('Ask/Pregunta item order rejected EN/ES (400)',f1Ask.status===400&&/ask the truck/.test(f1Ask.data.error)&&!!f1Ask.data.errorEs);
  const f1Cross=await j('/api/orders?truck=formula-1',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
  ok('cross-truck into Formula 1 queue blocked (403)',f1Cross.status===403);
+ // --- Chick-N-Headz (Dec 12, 2026) ---
+ const chick=trucks.data.trucks.find(t=>t.id==='chick-n-headz');
+ ok('Chick-N-Headz live, Forney address/phone, both pay modes, prep 30',
+   !!chick&&chick.live===true&&chick.address==='11142 I-20, Forney, TX 75126'
+   &&chick.phone==='(972) 520-4635'&&chick.paymentMode==='both'&&chick.prep===30);
+ ok('Chick-N-Headz categories',JSON.stringify(chick.categories)
+   ===JSON.stringify(['Most Ordered','Wings','Tenders','Catfish','Cornbread Bowl','Sides','Drinks','Catering']));
+ const cp=n=>chick.menu.find(m=>m.name===n)?.price;
+ ok('Chick wing prices synced',cp('4pc Wing and Fries')===13.99&&cp('10 Wings & Fries')===34.99
+   &&cp('2pc Wing and Fries')===9.99&&cp('20 Wings and Fries')===69.99
+   &&cp('3pc Wing and Fries')===11.99&&cp('1pc Wing')===2.99);
+ ok('Chick tender prices synced',cp('3pc Tender and Fries')===12.99&&cp('5pc Tenders and Fries')===18.99
+   &&cp('10 Tenders and Fries')===29.99&&cp('20pc Tenders')===54.99&&cp('1pc Tender')===2.49);
+ ok('Chick catfish/cornbread/sides/drinks prices',cp('10pc Catfish and Fries')===45.99
+   &&cp('20pc Catfish and Fries')===85.99&&cp('1pc Fish')===4.49
+   &&cp('Cornbread Soul Bowl w/Wings')===22.99&&cp('Cornbread w/Fish')===27.99
+   &&cp('French Fries')===4.49&&cp('Pepper')===0.50&&cp('Can Soda')===1.49);
+ ok('Chick catering preorder prices + badges',cp('20 Wings (Catering)')===52
+   &&cp('Peach Cobbler (Catering)')===45&&cp('Soul Rolls Dozen (Catering)')===72
+   &&cp('Mac and Chz Half (Catering)')===45
+   &&chick.menu.filter(m=>m.cat==='Catering').every(m=>m.badge==='Catering preorder'&&/Dec 19/.test(m.desc)));
+ ok('Chick featured = 6 Square Most Popular',
+   JSON.stringify(chick.menu.filter(m=>m.featured).map(m=>m.name).sort())
+   ===JSON.stringify(['10 Wings & Fries','20 Wings and Fries','2pc Wing and Fries',
+     '3pc Tender and Fries','3pc Wing and Fries','4pc Wing and Fries'])
+   &&chick.menu.filter(m=>m.most).length===6);
+ ok('Chick side-swap note in combo descriptions',
+   /swap Yams \/ Collard Greens \/ Mac \+\$1/.test(chick.menu.find(m=>m.name==='4pc Wing and Fries').desc));
+ ok('Chick hours Tue-Sat 1:50-7:59 PM, Sun/Mon closed',
+   chick.hoursByDay[0]===null&&chick.hoursByDay[1]===null
+   &&chick.hoursByDay.slice(2).every(h=>h[0]===13.833&&h[1]===19.983));
+ ok('Chick unique item keys, every item cat/desc/label',
+   new Set(chick.menu.map(m=>m.name)).size===chick.menu.length
+   &&chick.menu.every(m=>m.cat&&m.desc&&m.label));
+ const chickOwner=await post('/api/operator/signin',{truckId:'chick-n-headz',pin:'5284'});
+ ok('Chick owner PIN sign-in (seed-merged)',chickOwner.status===200&&chickOwner.data.role==='owner');
+ const chickCrew=await post('/api/operator/signin',{truckId:'chick-n-headz',pin:'9147'});
+ ok('Chick crew PIN sign-in',chickCrew.status===200&&chickCrew.data.role==='crew');
+ const chickOrder=await post('/api/orders',{truckId:'chick-n-headz',name:'Chick QA',payMode:'pay-at-pickup',
+   idempotencyKey:'test-chick-'+Date.now(),items:[{name:'4pc Wing and Fries',qty:1},{name:'Can Soda',qty:1}]});
+ ok('Chick pay-at-pickup order, server pricing ($13.99+$1.49)',
+   chickOrder.status===201&&chickOrder.data.order.subtotal===15.48
+   &&chickOrder.data.order.payment.status==='due-at-pickup');
+ const chickCatering=await post('/api/orders',{truckId:'chick-n-headz',name:'Catering QA',payMode:'sandbox-card',
+   idempotencyKey:'test-chickcat-'+Date.now(),items:[{name:'Peach Cobbler (Catering)',qty:1}]});
+ ok('Chick catering sandbox order, label + cat stored',
+   chickCatering.status===201&&chickCatering.data.order.subtotal===45
+   &&chickCatering.data.order.items[0].name==='Peach Cobbler'
+   &&chickCatering.data.order.items[0].cat==='Catering');
+ const chickCross=await j('/api/orders?truck=chick-n-headz',{headers:{Authorization:'Bearer '+crabOwner.data.token}});
+ ok('cross-truck into Chick queue blocked (403)',chickCross.status===403);
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
  ok('crew marks sold out',so.status===200&&so.data.soldOut.includes('Elote'));

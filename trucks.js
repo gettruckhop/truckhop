@@ -3,6 +3,8 @@
 // Item `name` is the unique key (cart/orders/sold-out); `label` is the display
 // name when DoorDash-style menus reuse names across categories (Crab box/tray).
 const M=(name,price,desc,cat,img,extra)=>({name,label:name,price,desc,cat,img:'/img/'+img+'.jpg',...(extra||{})});
+// Chick-N-Headz side-swap note (no modifier engine yet — description only).
+const SWAP='Fries included — swap Yams / Collard Greens / Mac +$1 when available.';
 module.exports=[
 {id:'crab-trap',img:'/img/crab-trap-hero.jpg',name:'The Crab Trap Dallas (Forney)',cuisine:'Cajun · Seafood Boils',live:true,emoji:'🦀',color:'#F04E23',
  desc:'Very flavorful boiled Cajun-spiced crab legs, lobster tails and shrimp, loaded with corn, potatoes and sausage. Order ahead, skip the line.',
@@ -74,13 +76,53 @@ module.exports=[
  M('Wings',null,'Alitas — pregunta por las salsas','Antojitos','formula1-trompo',{askOnly:true,img:null}),
  M('Fajita Nachos',null,'Nachos de fajita','Antojitos','formula1-trompo',{askOnly:true,img:null}),
  M('Flautas',null,'Flautas con arroz','Antojitos','formula1-trompo',{askOnly:true,img:null})]},
+// Chick-N-Headz (Forney) — interested Dec 12, 2026. Menu/prices from
+// chicknheadztx.com (Square pickup) same day. Catering = Christmas preorder
+// (orders by Dec 19 on their site), sandbox-orderable here, labeled preorder.
+{id:'chick-n-headz',img:'/img/chicknheadz-hero.jpg',name:'Chick-N-Headz',cuisine:'Wings · Soul Food',live:true,emoji:'🍗',color:'#a31621',
+ desc:'Whole wings, tenders, catfish and cornbread soul bowls in Forney. Order ahead, skip the line. @chick_n_headztx',
+ location:'11142 I-20, Forney, TX 75126',address:'11142 I-20, Forney, TX 75126',phone:'(972) 520-4635',
+ hours:'Online menu hours: Tue–Sat 1:50–7:59 PM',
+ // Tue–Sat only (no Sun/Mon slots on Square scheduling) — verify with owner
+ hoursByDay:[null,null,[13.833,19.983],[13.833,19.983],[13.833,19.983],[13.833,19.983],[13.833,19.983]],
+ prep:30,rating:'New on TruckHop',stripeAccount:null,paymentMode:'both',
+ categories:['Most Ordered','Wings','Tenders','Catfish','Cornbread Bowl','Sides','Drinks','Catering'],
+ menu:[
+ // Wings (whole wings; Most Popular on Square = featured + Most Ordered)
+ M('4pc Wing and Fries',13.99,'4 whole wings, seasoned fries, sauce and drink. '+SWAP,'Wings','chicknheadz-wings',{featured:true,most:true}),
+ M('10 Wings & Fries',34.99,'10 whole wings, seasoned fries, sauces and drinks. '+SWAP,'Wings','chicknheadz-wings',{featured:true,most:true}),
+ M('2pc Wing and Fries',9.99,'2 whole wings, seasoned fries and sauce. '+SWAP,'Wings','chicknheadz-wings',{featured:true,most:true}),
+ M('20 Wings and Fries',69.99,'20 whole wings, seasoned fries, sauces and drinks. '+SWAP,'Wings','chicknheadz-wings',{featured:true,most:true}),
+ M('3pc Wing and Fries',11.99,'3 whole wings, seasoned fries, sauce and drink. '+SWAP,'Wings','chicknheadz-wings',{featured:true,most:true}),
+ M('1pc Wing',2.99,'Single whole wing','Wings','chicknheadz-wings'),
+ // Tenders
+ M('3pc Tender and Fries',12.99,'3 crispy tenders, seasoned fries, sauce and drink. '+SWAP,'Tenders','chicknheadz-tenders',{featured:true,most:true}),
+ M('5pc Tenders and Fries',18.99,'5 crispy tenders, seasoned fries, sauces and drink. '+SWAP,'Tenders','chicknheadz-tenders'),
+ M('10 Tenders and Fries',29.99,'10 crispy tenders, seasoned fries, sauces and drinks. '+SWAP,'Tenders','chicknheadz-tenders'),
+ M('20pc Tenders',54.99,'20 crispy tenders with sauces','Tenders','chicknheadz-tenders'),
+ M('1pc Tender',2.49,'Single crispy tender','Tenders','chicknheadz-tenders'),
+ // Catfish
+ M('10pc Catfish and Fries',45.99,'10 pc fried catfish, seasoned fries, sauces and drinks. '+SWAP,'Catfish','chicknheadz-catfish'),
+ M('20pc Catfish and Fries',85.99,'20 pc fried catfish, seasoned fries, sauces and drinks. '+SWAP,'Catfish','chicknheadz-catfish'),
+ M('1pc Fish',4.49,'Single piece of fried catfish','Catfish','chicknheadz-catfish'),
+ // Cornbread Bowl
+ M('Cornbread Soul Bowl w/Wings',22.99,'Cornbread soul bowl topped with whole wings and greens','Cornbread Bowl','chicknheadz-cornbread',{label:'Cornbread soul bowl w/wings'}),
+ M('Cornbread w/Fish',27.99,'Cornbread bowl topped with fried catfish and greens','Cornbread Bowl','chicknheadz-cornbread'),
+ // Sides + Drinks
+ M('French Fries',4.49,'Seasoned french fries','Sides','chicknheadz-fries'),
+ M('Pepper',0.50,'Pepper on the side','Sides','chicknheadz-fries',{img:null}),
+ M('Can Soda',1.49,'Canned soda','Drinks','chicknheadz-soda'),
+ // Catering (Christmas preorder — orders by Dec 19)
+ M('20 Wings (Catering)',52.00,'Catering preorder: 20 whole wings. Christmas catering — order by Dec 19.','Catering','chicknheadz-wings',{label:'20 Wings — Catering',badge:'Catering preorder'}),
+ M('Peach Cobbler (Catering)',45.00,'Catering preorder: peach cobbler. Christmas catering — order by Dec 19.','Catering','chicknheadz-cobbler',{label:'Peach Cobbler',badge:'Catering preorder'}),
+ M('Soul Rolls Dozen (Catering)',72.00,'Catering preorder: soul rolls by the dozen. Christmas catering — order by Dec 19.','Catering','chicknheadz-tenders',{label:'Soul Rolls (dozen)',badge:'Catering preorder'}),
+ M('Mac and Chz Half (Catering)',45.00,'Catering preorder: mac and cheese, half pan. Christmas catering — order by Dec 19.','Catering','chicknheadz-cornbread',{label:'Mac and Chz (half pan)',badge:'Catering preorder'})]},
 ...[
  ['smokin-q','Smokin’ Q BBQ','BBQ · Brisket','🪵','#8a4b2a','Slow-smoked brisket, ribs and loaded potatoes.'],
  ['stack-roll','Stack & Roll','Burgers · Shakes','🍔','#FFC531','Smashed burgers, crinkle fries, hand-spun shakes.'],
  ['olive-ember','Olive & Ember','Mediterranean','🫒','#5b7a3a','Shawarma, falafel and fresh pita from the grill.'],
  ['sweet-hop','The Sweet Hop','Desserts','🍦','#e58bb1','Soft serve, churros and seasonal sundaes.'],
  ['noodle-van','Noodle Van','Asian Fusion','🍜','#3a6ea5','Hand-pulled noodles and bao, made to order.'],
- ['bayou-bites','Bayou Bites','Cajun','🦐','#6b4e9e','Gumbo, po’ boys and blackened catfish.'],
  ['green-mile','Green Mile Kitchen','Fresh · Vegan','🥗','#2FA84F','Grain bowls, salads and cold-pressed juices.'],
 ].map(([id,name,cuisine,emoji,color,desc])=>({id,img:'/img/'+id+'-hero.jpg',name,cuisine,emoji,color,desc,live:false,location:'DFW — location coming soon',address:'DFW — location coming soon',phone:null,hours:'Coming soon',prep:15,rating:'Coming soon',stripeAccount:null,paymentMode:'prepay',categories:[],menu:[]}))
 ];
