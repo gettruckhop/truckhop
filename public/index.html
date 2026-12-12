@@ -48,6 +48,52 @@ select{padding:12px;border-radius:12px;font-size:16px;width:100%;border:2px soli
 @keyframes flash{0%,100%{background:var(--cream)}50%{background:#ffe08a}}
 .btn.dark{background:var(--char)}.btn.ghost{background:#fff;color:var(--char);border:2px solid #ccc}
 @media(max-width:560px){.hero h1{font-size:27px}.myorder{top:60px}}
+
+/* DoorDash-style store page */
+.storehead{position:relative;border-radius:18px;overflow:hidden;margin:12px 0 0}
+.storehead .heroimg{width:100%;height:220px;object-fit:cover;display:block}
+.logobadge{position:absolute;left:16px;bottom:16px;width:76px;height:76px;border-radius:50%;background:#1d2a4d;color:#fff;border:4px solid #fff;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;box-shadow:0 4px 14px rgba(0,0,0,.35);text-align:center;line-height:1}
+.storetitle{display:flex;align-items:flex-start;gap:12px;flex-wrap:wrap;margin-top:14px}
+.storetitle h1{margin:0;font-size:28px;flex:1;min-width:220px}
+.seemore{background:#fff;border:2px solid #ddd;border-radius:99px;padding:8px 16px;font-weight:800;cursor:pointer}
+.pickupcard{background:#fff;border-radius:18px;box-shadow:0 4px 18px rgba(0,0,0,.08);padding:16px;margin:14px 0;display:grid;grid-template-columns:1fr 1.2fr;gap:14px;align-items:stretch}
+.mapstrip{position:relative;border-radius:14px;min-height:110px;display:block;text-decoration:none;color:var(--char);overflow:hidden;background:linear-gradient(0deg,transparent 49%,#fff 49%,#fff 51%,transparent 51%),linear-gradient(90deg,transparent 31%,#fff 31%,#fff 34%,transparent 34%),linear-gradient(35deg,transparent 62%,#ffd9a8 62%,#ffd9a8 66%,transparent 66%),#e8f0e2}
+.mapstrip .pin{position:absolute;left:52%;top:38%;transform:translate(-50%,-100%);font-size:34px}
+.mapstrip .mapaddr{position:absolute;left:10px;bottom:8px;background:rgba(255,255,255,.92);padding:4px 10px;border-radius:99px;font-size:13px;font-weight:800}
+.featrow{display:flex;gap:14px;overflow-x:auto;padding:6px 2px 14px;scroll-snap-type:x mandatory}
+.feat{flex:0 0 168px;scroll-snap-align:start}
+.feat .fimg{position:relative;border-radius:16px;overflow:hidden}
+.feat img{width:168px;height:128px;object-fit:cover;display:block}
+.feat .fname{font-weight:800;margin-top:8px}.feat .fprice{color:#555}
+.addbtn{position:absolute;right:10px;bottom:10px;width:40px;height:40px;border-radius:50%;border:0;background:#fff;color:var(--char);font-size:24px;font-weight:900;cursor:pointer;box-shadow:0 3px 10px rgba(0,0,0,.3);line-height:1}
+.addbtn:disabled{opacity:.4}
+.featqty{position:absolute;right:8px;bottom:8px;background:#fff;border-radius:99px;display:flex;align-items:center;gap:8px;padding:4px 10px;box-shadow:0 3px 10px rgba(0,0,0,.3);font-weight:900}
+.featqty button{border:0;background:none;font-size:20px;font-weight:900;cursor:pointer;color:var(--orange);padding:0 2px}
+.cattabs{position:sticky;top:64px;z-index:3;background:var(--cream);display:flex;gap:4px;overflow-x:auto;padding:10px 0;border-bottom:2px solid #eee}
+.cattabs button{border:0;background:none;font-size:16px;font-weight:700;color:#666;padding:8px 12px;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
+.cattabs button.on{color:var(--char);border-bottom-color:var(--orange)}
+.menugrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.bigcard{display:flex;background:#fff;border-radius:16px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,.07);min-height:148px}
+.bigcard .info{flex:1;padding:16px;min-width:0}
+.bigcard h3{margin:0 0 6px;font-size:18px}
+.bigcard .desc{color:#666;font-size:14px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.bigcard .price{font-weight:800;margin-top:8px}
+.bigcard .photo{position:relative;flex:0 0 42%;max-width:190px}
+.bigcard .photo img{width:100%;height:100%;object-fit:cover;display:block}
+.bigcard.soldout .photo img{filter:grayscale(.8)}
+.best{display:inline-block;background:#fff3d6;color:#8a6400;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:900;margin-top:6px}
+.menusearch{margin:6px 0 2px}
+section.catsec{scroll-margin-top:130px}
+.modalwrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 14px}
+.modal{background:#fff;border-radius:20px;max-width:560px;width:100%;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
+.modal h2{margin:0 36px 12px 0}
+.modal .x{float:right;border:0;background:#f1ede6;width:36px;height:36px;border-radius:50%;font-size:18px;font-weight:900;cursor:pointer}
+.inforow{display:flex;gap:12px;padding:13px 2px;border-bottom:1px solid #eee;align-items:flex-start}
+.inforow a{color:var(--char);font-weight:700}
+.hourslist{flex:1}.hourslist .row.today{font-weight:900;color:var(--orange)}
+.cartbar{position:sticky;bottom:14px;z-index:4;margin-top:16px}
+@media(max-width:720px){.menugrid{grid-template-columns:1fr}.pickupcard{grid-template-columns:1fr}.storehead .heroimg{height:180px}.cattabs{top:60px}}
+
 </style></head><body>
 <header><img src="/logo.png" alt=""><div><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div>
@@ -60,13 +106,13 @@ select{padding:12px;border-radius:12px;font-size:16px;width:100%;border:2px soli
 <script>
 let lang=localStorage.th_lang||'en', view=new URLSearchParams(location.search).get('view')||'customer';
 let trucks=[],cart={},current=null,lastOrder=null,showingStatus=false,opTruck='crab-trap',orders=[];
-let coName='',coPhone='',coSms=false;
+let coName='',coPhone='',coSms=false,menuQuery='',infoOpen=false,activeCat=null;
 let opSession=null,opToken=localStorage.th_op_token||null;
 let audioCtx=null,soundReady=false,muted=localStorage.th_muted==='1';
 const seenOrderIds=new Set();
 const authH=()=>opToken?{Authorization:'Bearer '+opToken}:{};
-const T={en:{tag:'Order ahead. Skip the line.',hero:'Your favorite trucks, ready when you are.',herop:'Order and pay ahead, walk up to the window, grab your food. No line, no texting orders back and forth.',open:'Ordering open',soon:'Coming soon',paused:'Paused',order:'Order ahead',checkout:'Checkout',name:'Pickup name',pay:'Pay (sandbox test card 4242)',total:'Total',sub:'Subtotal',tax:'Tax (8.25%)',ready:'Your order is READY for pickup!',preparing:'The truck is preparing your order…',new:'Order received — auto-accepted',picked:'Picked up. Enjoy!',code:'Show this code at the window',queue:'Operator queue',pause:'Pause orders',resume:'Resume orders',advance:{new:'Start preparing',preparing:'Mark ready',ready:'Picked up'},check:'Check order status',enterCode:'Enter pickup code',sandbox:'Sandbox checkout: test card 4242 only. No real charge.',fee:'TruckHop takes 0% of sales on subscription; prepaid orders carry a 1% platform fee.',myOrder:'My order',viewStatus:'View status',steps:['Received','Preparing','Ready','Picked up'],pickupBy:'Pickup window',backTrucks:'← Back to trucks',doneOrder:'Done — clear my order',statusFor:'Order status',phone:'Mobile number (optional)',phonePh:'(214) 555-0123',smsOpt:'Text me order updates (confirmed, preparing, ready). Msg & data rates may apply. Reply STOP to end.',smsNeedOpt:'Check the text-updates box, or clear the mobile number.',smsBad:'Enter a valid US mobile number, or leave it blank.',smsTo:'Texts to',closed:'Closed for orders',closedMsg:'This truck is closed for orders right now. Check back soon!',soldOut:'Sold out',opSignin:'Operator sign in',opPin:'PIN',opTruck:'Your truck',opGo:'Sign in',signOut:'Sign out',demoMode:'DEMO MODE — test orders only, no real charges',accepting:'Accepting orders',closeIntake:'Close intake (stop new orders)',reopen:'Reopen intake',enableSound:'Enable sound alerts',mute:'Mute',unmute:'Unmute',menuSoldOut:'Menu — tap to mark sold out / available',available:'Available',role:{owner:'Owner',crew:'Crew'},wrongPin:'Wrong PIN — try again.',newOrderAlert:'New order!',photosNote:'Photos illustrative — actual presentation may vary.'},
-es:{tag:'Pide por adelantado. Sin fila.',hero:'Tus trucks favoritos, listos cuando tú llegues.',herop:'Pide y paga por adelantado, llega a la ventana y recoge tu comida. Sin fila, sin mensajes de ida y vuelta.',open:'Pedidos abiertos',soon:'Muy pronto',paused:'Pausado',order:'Pedir por adelantado',checkout:'Pagar',name:'Nombre para recoger',pay:'Pagar (tarjeta de prueba 4242)',total:'Total',sub:'Subtotal',tax:'Impuesto (8.25%)',ready:'¡Tu pedido está LISTO para recoger!',preparing:'El truck está preparando tu pedido…',new:'Pedido recibido — aceptado automáticamente',picked:'Recogido. ¡Buen provecho!',code:'Muestra este código en la ventana',queue:'Cola del operador',pause:'Pausar pedidos',resume:'Reanudar pedidos',advance:{new:'Empezar a preparar',preparing:'Marcar listo',ready:'Recogido'},check:'Ver estado del pedido',enterCode:'Código de recogida',sandbox:'Pago sandbox: solo tarjeta de prueba 4242. Sin cargo real.',fee:'TruckHop cobra 0% de ventas en suscripción; pedidos prepagados tienen 1% de tarifa.',myOrder:'Mi pedido',viewStatus:'Ver estado',steps:['Recibido','Preparando','Listo','Recogido'],pickupBy:'Ventana de recogida',backTrucks:'← Volver a los trucks',doneOrder:'Listo — borrar mi pedido',statusFor:'Estado del pedido',phone:'Número móvil (opcional)',phonePh:'(214) 555-0123',smsOpt:'Envíame mensajes con el estado de mi pedido (confirmado, preparando, listo). Pueden aplicar tarifas. Responde STOP para cancelar.',smsNeedOpt:'Marca la casilla de mensajes o borra el número móvil.',smsBad:'Ingresa un número móvil válido de EE. UU. o déjalo en blanco.',smsTo:'Mensajes a',closed:'Cerrado para pedidos',closedMsg:'Este truck está cerrado para pedidos ahora. ¡Vuelve pronto!',soldOut:'Agotado',opSignin:'Iniciar sesión como operador',opPin:'PIN',opTruck:'Tu truck',opGo:'Iniciar sesión',signOut:'Cerrar sesión',demoMode:'MODO DEMO — pedidos de prueba, sin cargos reales',accepting:'Aceptando pedidos',closeIntake:'Cerrar pedidos (detener nuevos)',reopen:'Reabrir pedidos',enableSound:'Activar alertas de sonido',mute:'Silenciar',unmute:'Activar sonido',menuSoldOut:'Menú — toca para marcar agotado / disponible',available:'Disponible',role:{owner:'Dueño',crew:'Equipo'},wrongPin:'PIN incorrecto — inténtalo de nuevo.',newOrderAlert:'¡Pedido nuevo!',photosNote:'Fotos ilustrativas — la presentación real puede variar.'}};
+const T={en:{tag:'Order ahead. Skip the line.',hero:'Your favorite trucks, ready when you are.',herop:'Order and pay ahead, walk up to the window, grab your food. No line, no texting orders back and forth.',open:'Ordering open',soon:'Coming soon',paused:'Paused',order:'Order ahead',checkout:'Checkout',name:'Pickup name',pay:'Pay (sandbox test card 4242)',total:'Total',sub:'Subtotal',tax:'Tax (8.25%)',ready:'Your order is READY for pickup!',preparing:'The truck is preparing your order…',new:'Order received — auto-accepted',picked:'Picked up. Enjoy!',code:'Show this code at the window',queue:'Operator queue',pause:'Pause orders',resume:'Resume orders',advance:{new:'Start preparing',preparing:'Mark ready',ready:'Picked up'},check:'Check order status',enterCode:'Enter pickup code',sandbox:'Sandbox checkout: test card 4242 only. No real charge.',fee:'TruckHop takes 0% of sales on subscription; prepaid orders carry a 1% platform fee.',myOrder:'My order',viewStatus:'View status',steps:['Received','Preparing','Ready','Picked up'],pickupBy:'Pickup window',backTrucks:'← Back to trucks',doneOrder:'Done — clear my order',statusFor:'Order status',phone:'Mobile number (optional)',phonePh:'(214) 555-0123',smsOpt:'Text me order updates (confirmed, preparing, ready). Msg & data rates may apply. Reply STOP to end.',smsNeedOpt:'Check the text-updates box, or clear the mobile number.',smsBad:'Enter a valid US mobile number, or leave it blank.',smsTo:'Texts to',closed:'Closed for orders',closedMsg:'This truck is closed for orders right now. Check back soon!',soldOut:'Sold out',opSignin:'Operator sign in',opPin:'PIN',opTruck:'Your truck',opGo:'Sign in',signOut:'Sign out',demoMode:'DEMO MODE — test orders only, no real charges',accepting:'Accepting orders',closeIntake:'Close intake (stop new orders)',reopen:'Reopen intake',enableSound:'Enable sound alerts',mute:'Mute',unmute:'Unmute',menuSoldOut:'Menu — tap to mark sold out / available',available:'Available',role:{owner:'Owner',crew:'Crew'},wrongPin:'Wrong PIN — try again.',newOrderAlert:'New order!',photosNote:'Photos illustrative — actual presentation may vary.',featured:'Featured Items',seeMore:'See more',pickupAt:'Pick up this order at:',opens:'Opens',closedNow:'Closed',orderLater:'Order now, get it later',searchMenu:'Search the menu',hours:'Hours',closedDay:'Closed',call:'Call',directions:'Directions',close:'Close',reviews:'reviews',prepMin:'min prep',noResults:'No items match your search.',viewCart:'View cart',fullMenu:'Full Menu',cats:{'Most Ordered':'Most Ordered','Boxes':'Boxes','Trays':'Trays','By The Pound':'By The Pound','Extras':'Extras','Mains':'Mains','Sides':'Sides','Drinks':'Drinks'},days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']},
+es:{tag:'Pide por adelantado. Sin fila.',hero:'Tus trucks favoritos, listos cuando tú llegues.',herop:'Pide y paga por adelantado, llega a la ventana y recoge tu comida. Sin fila, sin mensajes de ida y vuelta.',open:'Pedidos abiertos',soon:'Muy pronto',paused:'Pausado',order:'Pedir por adelantado',checkout:'Pagar',name:'Nombre para recoger',pay:'Pagar (tarjeta de prueba 4242)',total:'Total',sub:'Subtotal',tax:'Impuesto (8.25%)',ready:'¡Tu pedido está LISTO para recoger!',preparing:'El truck está preparando tu pedido…',new:'Pedido recibido — aceptado automáticamente',picked:'Recogido. ¡Buen provecho!',code:'Muestra este código en la ventana',queue:'Cola del operador',pause:'Pausar pedidos',resume:'Reanudar pedidos',advance:{new:'Empezar a preparar',preparing:'Marcar listo',ready:'Recogido'},check:'Ver estado del pedido',enterCode:'Código de recogida',sandbox:'Pago sandbox: solo tarjeta de prueba 4242. Sin cargo real.',fee:'TruckHop cobra 0% de ventas en suscripción; pedidos prepagados tienen 1% de tarifa.',myOrder:'Mi pedido',viewStatus:'Ver estado',steps:['Recibido','Preparando','Listo','Recogido'],pickupBy:'Ventana de recogida',backTrucks:'← Volver a los trucks',doneOrder:'Listo — borrar mi pedido',statusFor:'Estado del pedido',phone:'Número móvil (opcional)',phonePh:'(214) 555-0123',smsOpt:'Envíame mensajes con el estado de mi pedido (confirmado, preparando, listo). Pueden aplicar tarifas. Responde STOP para cancelar.',smsNeedOpt:'Marca la casilla de mensajes o borra el número móvil.',smsBad:'Ingresa un número móvil válido de EE. UU. o déjalo en blanco.',smsTo:'Mensajes a',closed:'Cerrado para pedidos',closedMsg:'Este truck está cerrado para pedidos ahora. ¡Vuelve pronto!',soldOut:'Agotado',opSignin:'Iniciar sesión como operador',opPin:'PIN',opTruck:'Tu truck',opGo:'Iniciar sesión',signOut:'Cerrar sesión',demoMode:'MODO DEMO — pedidos de prueba, sin cargos reales',accepting:'Aceptando pedidos',closeIntake:'Cerrar pedidos (detener nuevos)',reopen:'Reabrir pedidos',enableSound:'Activar alertas de sonido',mute:'Silenciar',unmute:'Activar sonido',menuSoldOut:'Menú — toca para marcar agotado / disponible',available:'Disponible',role:{owner:'Dueño',crew:'Equipo'},wrongPin:'PIN incorrecto — inténtalo de nuevo.',newOrderAlert:'¡Pedido nuevo!',photosNote:'Fotos ilustrativas — la presentación real puede variar.',featured:'Artículos destacados',seeMore:'Ver más',pickupAt:'Recoge tu pedido en:',opens:'Abre',closedNow:'Cerrado',orderLater:'Pide ahora, recógelo después',searchMenu:'Buscar en el menú',hours:'Horario',closedDay:'Cerrado',call:'Llamar',directions:'Cómo llegar',close:'Cerrar',reviews:'reseñas',prepMin:'min de preparación',noResults:'Ningún artículo coincide con tu búsqueda.',viewCart:'Ver carrito',fullMenu:'Menú completo',cats:{'Most Ordered':'Más pedidos','Boxes':'Cajas','Trays':'Charolas','By The Pound':'Por libra','Extras':'Extras','Mains':'Platos','Sides':'Acompañamientos','Drinks':'Bebidas'},days:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']}};
 const t=()=>T[lang], $=s=>document.querySelector(s), money=n=>'$'+n.toFixed(2);
 function toggleLang(){lang=lang==='en'?'es':'en';localStorage.th_lang=lang;render()}
 function setView(v){view=v;history.replaceState(null,'','?view='+v);render()}
@@ -100,34 +146,138 @@ function render(){
  <div class="grid">${trucks.map(tr=>`<div class="card" onclick="openTruck('${tr.id}')">
   <div class="banner" style="background:${tr.color}22">${tr.img?`<img src="${tr.img}" alt="${tr.name}" loading="lazy">`:tr.emoji}</div><div class="b">
   <div class="cuisine">${tr.cuisine}</div><h3>${tr.name}</h3>${badge(tr)}
-  <div class="meta">${tr.desc}<br>📍 ${tr.location}<br>🕐 ${tr.hours}</div></div></div>`).join('')}</div>
+  <div class="meta">${tr.reviews?`⭐ ${tr.rating} (${tr.reviews} ${t().reviews}) · `:''}${tr.cuisine}<br>${tr.desc}<br>📍 ${tr.location}<br>🕐 ${tr.hours}</div></div></div>`).join('')}</div>
  <div class="panel" style="margin-top:22px"><h3>${t().check}</h3>
  <input id="codeIn" placeholder="${t().enterCode}" style="text-transform:uppercase">
  <button class="btn green" onclick="checkCode()">${t().check}</button></div></div>`;
 }
-function openTruck(id){current=trucks.find(x=>x.id===id);cart={};render()}
-function renderTruck(){const tr=current;let cats=[...new Set(tr.menu.map(m=>m.cat))];
- const items=Object.entries(cart).filter(([,q])=>q>0);
- const sub=items.reduce((s,[n,q])=>s+tr.menu.find(m=>m.name===n).price*q,0);
- $('#app').innerHTML=`<div class="wrap"><button class="back" onclick="current=null;render()">← All trucks</button>
- <div class="banner big" style="background:${tr.color}22;border-radius:18px;margin:12px 0">${tr.img?`<img src="${tr.img}" alt="${tr.name}">`:tr.emoji}</div>
- <div class="cuisine">${tr.cuisine}</div><h1 style="margin:4px 0">${tr.name}</h1>${badge(tr)}
- <p>${tr.desc}</p><div class="meta">📍 ${tr.location}<br>🕐 ${tr.hours} · ⏱ ~${tr.prep} min prep</div>${tr.live?`<div class="meta">📷 ${t().photosNote}</div>`:''}
+
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const jsq=s=>String(s).replace(/\\/g,'\\\\').replace(/'/g,"\\'");
+const catName=c=>t().cats[c]||c;
+const badgeText=b=>lang==='es'?b.replace('Best seller','Más vendido'):b;
+const initials=n=>n.replace(/^The /,'').split(/\s+/).slice(0,2).map(w=>w[0]).join('').toUpperCase();
+const mapsUrl=tr=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(tr.name+' '+(tr.address||tr.location));
+function chicagoNow(){return new Date(new Date().toLocaleString('en-US',{timeZone:'America/Chicago'}))}
+function fmtHour(h){const ap=h>=12?'PM':'AM',hh=h%12||12;return hh+':00 '+ap}
+// {openNow, label} from structured hoursByDay (America/Chicago); null if unstructured
+function hoursStatus(tr){
+ if(!tr.hoursByDay)return null;
+ const now=chicagoNow(),d=now.getDay(),mins=now.getHours()*60+now.getMinutes();
+ const today=tr.hoursByDay[d];
+ if(today&&mins>=today[0]*60&&mins<today[1]*60)
+   return{openNow:true,label:(lang==='es'?'Abierto hasta las ':'Open until ')+fmtHour(today[1])};
+ for(let i=0;i<7;i++){const dd=(d+i)%7,h=tr.hoursByDay[dd];
+   if(h&&(i>0||mins<h[0]*60))
+     return{openNow:false,label:t().closedNow+' · '+t().opens+' '+(i===0?'':t().days[dd].slice(0,3)+' ')+fmtHour(h[0])};}
+ return{openNow:false,label:t().closedNow};
+}
+function addControl(m,so,cls){
+ const q=cart[m.name]||0;
+ if(so)return `<button class="addbtn" disabled aria-label="${t().soldOut}">+</button>`;
+ if(!q)return `<button class="addbtn" onclick="qty('${jsq(m.name)}',1)" aria-label="Add ${esc(m.label||m.name)}">+</button>`;
+ return `<div class="featqty"><button onclick="qty('${jsq(m.name)}',-1)" aria-label="Remove">−</button><span>${q}</span><button onclick="qty('${jsq(m.name)}',1)" aria-label="Add">+</button></div>`;
+}
+function bigCard(tr,m){
+ const so=(tr.soldOut||[]).includes(m.name);
+ return `<div class="bigcard ${so?'soldout':''}"><div class="info">
+  <h3>${esc(m.label||m.name)}</h3>
+  ${m.desc?`<div class="desc">${esc(m.desc)}</div>`:''}
+  <div class="price">${money(m.price)}</div>
+  ${m.badge?`<span class="best">${esc(badgeText(m.badge))}</span>`:''}
+  ${so?`<span class="badge paused">${t().soldOut}</span>`:''}
+ </div><div class="photo">${m.img?`<img src="${m.img}" alt="${esc(m.label||m.name)}" loading="lazy">`:''}${addControl(m,so)}</div></div>`;
+}
+function infoModal(tr){
+ if(!infoOpen)return '';
+ const now=chicagoNow(),today=now.getDay();
+ const hours=tr.hoursByDay?`<div class="inforow"><span>🕐</span><div class="hourslist"><b>${t().hours}</b>
+   ${[1,2,3,4,5,6,0].map(d=>{const h=tr.hoursByDay[d];
+     return `<div class="row ${d===today?'today':''}"><span>${t().days[d]}</span><span>${h?fmtHour(h[0])+' – '+fmtHour(h[1]):t().closedDay}</span></div>`}).join('')}
+  </div></div>`:`<div class="inforow"><span>🕐</span><div><b>${t().hours}</b><br>${esc(tr.hours)}</div></div>`;
+ return `<div class="modalwrap" onclick="if(event.target===this){infoOpen=false;renderTruck()}">
+ <div class="modal" role="dialog" aria-label="${esc(tr.name)}">
+  <button class="x" onclick="infoOpen=false;renderTruck()" aria-label="${t().close}">✕</button>
+  <h2>${esc(tr.name)}</h2>
+  <a class="mapstrip" href="${mapsUrl(tr)}" target="_blank" rel="noopener" style="min-height:150px">
+    <span class="pin">📍</span><span class="mapaddr">${esc(tr.address||tr.location)} · ${t().directions} ↗</span></a>
+  <div class="inforow"><span>📍</span><div><a href="${mapsUrl(tr)}" target="_blank" rel="noopener">${esc(tr.address||tr.location)}</a></div></div>
+  ${hours}
+  ${tr.phone?`<div class="inforow"><span>📞</span><div><a href="tel:+1${tr.phone.replace(/\D/g,'')}">${esc(tr.phone)}</a> · ${t().call}</div></div>`:''}
+  ${tr.reviews?`<div class="inforow"><span>⭐</span><div><b>${tr.rating}</b> (${tr.reviews} ${t().reviews}) · ${esc(tr.cuisine)}</div></div>`:''}
+  <button class="btn" style="margin-top:16px" onclick="infoOpen=false;renderTruck()">${t().close}</button>
+ </div></div>`;
+}
+function scrollCat(c){
+ activeCat=c;
+ document.querySelectorAll('.cattabs button').forEach(b=>b.classList.toggle('on',b.dataset.cat===c));
+ const el=document.getElementById('cat-'+c.replace(/\W+/g,'-'));
+ if(el)el.scrollIntoView({behavior:'smooth',block:'start'});
+}
+function spyCats(){
+ const secs=document.querySelectorAll('section.catsec');
+ if(!secs.length||!window.IntersectionObserver)return;
+ const ob=new IntersectionObserver(es=>{es.forEach(e=>{
+   if(e.isIntersecting){activeCat=e.target.dataset.cat;
+     document.querySelectorAll('.cattabs button').forEach(b=>b.classList.toggle('on',b.dataset.cat===activeCat));}})},{rootMargin:'-140px 0px -60% 0px'});
+ secs.forEach(x=>ob.observe(x));
+}
+
+function openTruck(id){current=trucks.find(x=>x.id===id);cart={};menuQuery='';infoOpen=false;activeCat=null;render();window.scrollTo(0,0)}
+function renderTruck(){const tr=current;
+ const cats=(tr.categories&&tr.categories.length?tr.categories:[...new Set(tr.menu.map(m=>m.cat))])
+   .filter(c=>c==='Most Ordered'?tr.menu.some(m=>m.most):tr.menu.some(m=>m.cat===c));
+ if(!activeCat||!cats.includes(activeCat))activeCat=cats[0]||null;
+ const q=menuQuery.trim().toLowerCase();
+ const match=m=>!q||((m.label||m.name)+' '+m.name+' '+(m.desc||'')+' '+m.cat).toLowerCase().includes(q);
+ const sectionItems=c=>(c==='Most Ordered'?tr.menu.filter(m=>m.most):tr.menu.filter(m=>m.cat===c)).filter(match);
+ const featured=tr.menu.filter(m=>m.featured);
+ const items=Object.entries(cart).filter(([,n])=>n>0);
+ const sub=items.reduce((s,[n,nq])=>s+tr.menu.find(m=>m.name===n).price*nq,0);
+ const hs=hoursStatus(tr);
+ const anyResults=cats.some(c=>sectionItems(c).length);
+ $('#app').innerHTML=`<div class="wrap"><button class="back" onclick="current=null;render()">${t().backTrucks}</button>
+ <div class="storehead">${tr.img?`<img class="heroimg" src="${tr.img}" alt="${esc(tr.name)}">`:''}
+  <div class="logobadge" style="background:${tr.color}">${initials(tr.name)}</div></div>
+ <div class="storetitle"><h1>${esc(tr.name)}</h1>
+  <button class="seemore" onclick="infoOpen=true;renderTruck()">${t().seeMore}</button></div>
+ <div class="meta" style="font-size:15px">${tr.reviews?`⭐ <b>${tr.rating}</b> (${tr.reviews} ${t().reviews}) · `:''}${esc(tr.cuisine)} · ⏱ ~${tr.prep} ${t().prepMin}</div>
+ <div style="margin:8px 0">${badge(tr)} ${hs?`<span class="meta" style="font-size:14px"><b style="color:${hs.openNow?'#177245':'#b02a0d'}">${hs.label}</b>${hs.openNow?'':' · '+t().orderLater}</span>`:''}</div>
+ <p style="margin:6px 0">${esc(tr.desc)}</p>
+ ${tr.live?`<div class="pickupcard"><div>
+   <div class="meta">${t().pickupAt}</div>
+   <div style="font-size:19px;font-weight:900;margin:4px 0"><a href="${mapsUrl(tr)}" target="_blank" rel="noopener" style="color:var(--char)">${esc(tr.address||tr.location)}</a></div>
+   <div class="meta">🕐 ${esc(tr.hours)}${tr.phone?`<br>📞 <a href="tel:+1${tr.phone.replace(/\D/g,'')}" style="color:var(--char)">${esc(tr.phone)}</a>`:''}</div>
+   <div class="meta">📷 ${t().photosNote}</div></div>
+  <a class="mapstrip" href="${mapsUrl(tr)}" target="_blank" rel="noopener">
+   <span class="pin">📍</span><span class="mapaddr">${esc(tr.address||tr.location)} · ${t().directions} ↗</span></a></div>`:''}
  ${!tr.live?`<div class="note"><b>${t().soon}.</b> This truck is joining TruckHop — ordering opens at launch.</div>`:''}
  ${tr.live&&tr.closed?`<div class="note"><b>${t().closed}.</b> ${t().closedMsg}</div>`:''}
- ${cats.map(c=>`<h2 class="cat">${c}</h2>${tr.menu.filter(m=>m.cat===c).map(m=>`
-  ${(()=>{const so=(tr.soldOut||[]).includes(m.name);return `<div class="item ${so?'soldout':''}">${m.img?`<span class="thumbwrap"><img class="thumb" src="${m.img}" alt="${m.name}" loading="lazy"></span>`:''}<div style="flex:1"><b>${m.name}</b> ${so?`<span class="badge paused">${t().soldOut}</span>`:''}<div class="meta">${m.desc}</div><b>${money(m.price)}</b></div>
-  <div class="qty"><button ${so?'disabled':''} onclick="qty('${m.name.replace(/'/g,"\\'")}',-1)">−</button><b>${cart[m.name]||0}</b><button ${so?'disabled':''} onclick="qty('${m.name.replace(/'/g,"\\'")}',1)">+</button></div></div>`})()}`).join('')}`).join('')}
- ${tr.live?`<div class="panel"><div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
+ ${tr.live&&featured.length?`<h2 class="cat">${t().featured}</h2>
+ <div class="featrow">${featured.map(m=>{const so=(tr.soldOut||[]).includes(m.name);return `
+  <div class="feat ${so?'soldout':''}"><div class="fimg"><img src="${m.img}" alt="${esc(m.label||m.name)}" loading="lazy">${addControl(m,so)}</div>
+  <div class="fname">${esc(m.label||m.name)}</div><div class="fprice">${money(m.price)}${so?' · '+t().soldOut:''}</div></div>`}).join('')}</div>`:''}
+ ${tr.live?`<input class="menusearch" id="menuSearch" type="search" placeholder="🔎 ${t().searchMenu} — ${esc(tr.name)}"
+   value="${esc(menuQuery)}" oninput="menuQuery=this.value;renderTruck();const i=document.getElementById('menuSearch');i.focus();i.setSelectionRange(i.value.length,i.value.length)">
+ <div class="cattabs">${cats.map(c=>`<button data-cat="${esc(c)}" class="${c===activeCat?'on':''}" onclick="scrollCat('${jsq(c)}')">${catName(c)}</button>`).join('')}</div>
+ ${anyResults?cats.map(c=>{const list=sectionItems(c);if(!list.length)return '';
+   return `<section class="catsec" id="cat-${c.replace(/\W+/g,'-')}" data-cat="${esc(c)}">
+   <h2 class="cat">${catName(c)}</h2>
+   <div class="menugrid">${list.map(m=>bigCard(tr,m)).join('')}</div></section>`}).join('')
+  :`<div class="note">${t().noResults}</div>`}
+ <div class="panel" id="checkoutPanel" style="margin-top:22px"><div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
  <div class="row"><span>${t().tax}</span><b>${money(sub*.0825)}</b></div>
  <div class="row" style="font-size:19px"><span>${t().total}</span><b>${money(sub*1.0825)}</b></div>
  <div class="note">${t().sandbox}<br>${t().fee}</div>
  <label>${t().name}</label><input id="pname" placeholder="e.g. Darren" value="${coName.replace(/"/g,'&quot;')}" oninput="coName=this.value">
  <label>${t().phone}</label><input id="pphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${t().phonePh}" value="${coPhone.replace(/"/g,'&quot;')}" oninput="coPhone=this.value">
  <label class="optin"><input id="psms" type="checkbox" ${coSms?'checked':''} onchange="coSms=this.checked"><span>${t().smsOpt}</span></label>
- <button class="btn" ${items.length&&!tr.closed&&!tr.paused?'':'disabled'} onclick="checkout()">${t().pay} · ${money(sub*1.0825)}</button></div>`:''}
- </div>`;}
-function qty(n,d){cart[n]=Math.max(0,(cart[n]||0)+d);renderTruck()}
+ <button class="btn" ${items.length&&!tr.closed&&!tr.paused?'':'disabled'} onclick="checkout()">${t().pay} · ${money(sub*1.0825)}</button></div>
+ ${items.length?`<div class="cartbar"><button class="btn green" onclick="document.getElementById('checkoutPanel').scrollIntoView({behavior:'smooth'})">${t().viewCart} · ${items.reduce((s,[,n])=>s+n,0)} · ${money(sub*1.0825)}</button></div>`:''}
+ `:''}
+ </div>${infoModal(tr)}`;
+ spyCats();}
+function qty(n,d){cart[n]=Math.max(0,(cart[n]||0)+d);const y=window.scrollY;renderTruck();window.scrollTo(0,y)}
 let idem=null;
 async function checkout(){const name=$('#pname').value.trim();if(!name)return alert(t().name);
  const phoneRaw=$('#pphone').value.trim(),optIn=$('#psms').checked;
@@ -150,7 +300,7 @@ function renderStatus(o){const idx=['new','preparing','ready','picked_up'].index
  <div class="steps">${t().steps.map((label,i)=>`<div class="step ${i<idx?'done':i===idx?'now':''}"><i></i>${label}</div>`).join('')}</div>
  <div class="code">${o.code}</div><p>${t().code}</p>
  <p><b>${o.name}</b> · ${money(o.total)}${win?`<br>${t().pickupBy}: <b>${win}</b>`:''}${o.phoneMasked?`<br>📱 ${t().smsTo} ${o.phoneMasked}`:''}</p>
- <p>${o.items.map(i=>i.qty+'× '+i.name).join('<br>')}</p>
+ <p>${o.items.map(i=>i.qty+'× '+i.name+(i.cat?' ('+i.cat+')':'')).join('<br>')}</p>
  ${o.status==='picked_up'?`<button class="btn green" onclick="clearOrder()">${t().doneOrder}</button>`
   :`<button class="btn green" onclick="showingStatus=false;current=null;render()">${t().order}</button>`}
  </div></div>`;}
@@ -192,12 +342,12 @@ function renderOp(){
  </div>
  ${list.length?list.slice().reverse().map(o=>`<div class="order ${o.status}">
   <b>${o.id} · ${o.code}</b> — ${o.name} · ${money(o.total)} · ${o.payment.status}<br>
-  ${o.items.map(i=>i.qty+'× '+i.name).join(', ')}${o.phoneMasked?`<br>📱 ${o.phoneMasked}`:''}<br><span class="meta">${new Date(o.createdAt).toLocaleTimeString()} · ${o.status}</span>
+  ${o.items.map(i=>i.qty+'× '+i.name+(i.cat?' ('+i.cat+')':'')).join(', ')}${o.phoneMasked?`<br>📱 ${o.phoneMasked}`:''}<br><span class="meta">${new Date(o.createdAt).toLocaleTimeString()} · ${o.status}</span>
   ${o.status!=='picked_up'?`<button class="btn green" style="margin-top:10px" onclick="advance('${o.id}')">${t().advance[o.status]}</button>`:''}
  </div>`).join(''):'<div class="panel">No orders yet. New orders appear here instantly — no refresh needed.</div>'}
  <h2 class="cat">${t().menuSoldOut}</h2>
  ${(tr.menu||[]).map(m=>{const so=(tr.soldOut||[]).includes(m.name);return `
-  <div class="item ${so?'soldout':''}"><div style="flex:1"><b>${m.name}</b> <span class="meta">${money(m.price)}</span></div>
+  <div class="item ${so?'soldout':''}"><div style="flex:1"><b>${esc(m.label||m.name)}</b> <span class="meta">${catName(m.cat)} · ${money(m.price)}</span></div>
   <button class="pill" style="color:${so?'#b02a0d':'#177245'};border-color:${so?'#b02a0d':'#177245'}"
    onclick="toggleSoldOut('${m.name.replace(/'/g,"\\'")}',${so?'false':'true'})">${so?t().soldOut:t().available}</button></div>`}).join('')}
  </div>`;
