@@ -1,18 +1,51 @@
 // TruckHop marketplace data. Only `live:true` trucks can accept orders.
 // Demo trucks are labeled Coming soon and cannot order (honest marketplace seeding).
-const M=(name,price,desc,cat,img)=>({name,price,desc,cat,img:'/img/'+img+'.jpg'});
+// Item `name` is the unique key (cart/orders/sold-out); `label` is the display
+// name when DoorDash-style menus reuse names across categories (Crab box/tray).
+const M=(name,price,desc,cat,img,extra)=>({name,label:name,price,desc,cat,img:'/img/'+img+'.jpg',...(extra||{})});
 module.exports=[
-{id:'crab-trap',img:'/img/crab-trap-hero.jpg',name:'The Crab Trap',cuisine:'Seafood Boils',live:true,emoji:'🦀',color:'#F04E23',
- desc:'Shrimp, crab and lobster boils loaded with corn, potatoes and sausage. Order ahead, skip the line.',
- location:'741 Food Truck Park · 7200 FM 741, Forney, TX',hours:'Fri–Sat 4–8 PM · Sun 12–5 PM',prep:20,rating:'New on TruckHop',stripeAccount:null,paymentMode:'prepay',
- menu:[M('Shrimp Box',25,'13 shrimp, 2 corn, potatoes, 1 sausage','Boxes','shrimp-box'),M('Crab and Shrimp Box',30,'1 crab cluster, 7 shrimp, 2 corn, 2 potatoes, 1 sausage','Boxes','crab-shrimp-box'),M('Crab Box',35,'2 crab clusters, 2 corn, 2 potatoes, 1 sausage','Boxes','crab-box'),M('Lobster Box',40,'2 lobster tails, 2 corn, 2 potatoes, 1 sausage','Boxes','lobster-box'),M('Sides Only',16,'2 corn, 2 potatoes, 2 sausages, 2 eggs','Boxes','sides-only'),
- M('Sausage',5,'','Extras','sausage'),M('Potatoes (2)',3.5,'','Extras','potatoes'),M('Corn (2)',3,'','Extras','corn'),M('Lobster Tail',15,'','Extras','lobster-tail'),M('Eggs (3)',4.5,'','Extras','eggs'),
- M('Shrimp Tray',150,'4 lb shrimp, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','shrimp-tray'),M('Crab and Shrimp Tray',180,'5 crab clusters, 2 lb shrimp, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','crab-shrimp-tray'),M('Crab Tray',210,'10 crab clusters, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','crab-tray'),
- M('½ lb Shrimp',11,'','By the Pound','half-lb-shrimp'),M('1 lb Shrimp',22,'','By the Pound','1lb-shrimp'),M('½ lb Crab',13.5,'','By the Pound','half-lb-crab'),M('1 lb Crab',27,'','By the Pound','1lb-crab')]},
+{id:'crab-trap',img:'/img/crab-trap-hero.jpg',name:'The Crab Trap Dallas (Forney)',cuisine:'Cajun · Seafood Boils',live:true,emoji:'🦀',color:'#F04E23',
+ desc:'Very flavorful boiled Cajun-spiced crab legs, lobster tails and shrimp, loaded with corn, potatoes and sausage. Order ahead, skip the line.',
+ location:'7200 FM 741, Forney, TX 75126',address:'7200 FM 741, Forney, TX 75126',phone:'(972) 755-9787',
+ hours:'Thu 12–4 PM · Fri–Sat 4–8 PM · Sun 12–4 PM',
+ // [openHour, closeHour] 24h America/Chicago, index 0=Sunday; null=closed
+ hoursByDay:[[12,16],null,null,null,[12,16],[16,20],[16,20]],
+ prep:20,rating:'4.8',reviews:56,stripeAccount:null,paymentMode:'prepay',
+ categories:['Most Ordered','Boxes','Trays','By The Pound','Extras'],
+ menu:[
+ // Boxes
+ M('Crab Box',38.50,'2 crab clusters, 2 corn, 2 potatoes, 1 sausage','Boxes','crab-box',{label:'Crab',featured:true,most:true}),
+ M('Lobster Box',43.00,'2 lobster tail, 2 corn, 2 potatoes, 1 sausage','Boxes','lobster-box',{label:'Lobster'}),
+ M('Sides Only',18.50,'2 corn, 2 potatoes, 2 sausages, 2 eggs','Boxes','sides-only',{most:true}),
+ M('Crab And Shrimp Box',33.00,'1 crab cluster, 7 shrimp, 2 corn, 2 potatoes, 1 sausage','Boxes','crab-shrimp-box',{label:'Crab And Shrimp',badge:'#2 Best seller',featured:true,most:true}),
+ M('Shrimp Box',28.00,'13 shrimp, 2 corn, 2 potatoes, 1 sausage','Boxes','shrimp-box',{label:'Shrimp',most:true}),
+ // Trays
+ M('Crab Tray',220.00,'10 crab clusters, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','crab-tray',{label:'Crab'}),
+ M('Shrimp Tray',160.00,'4 lb shrimp, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','shrimp-tray',{label:'Shrimp'}),
+ M('Crab And Shrimp Tray',190.00,'5 crab clusters, 2 lb shrimp, 10 corn, 10 potatoes, 5 sausages, 5 eggs','Trays','crab-shrimp-tray',{label:'Crab And Shrimp'}),
+ // By The Pound
+ M('1 lb Crab',29.50,'2 snow crab clusters','By The Pound','1lb-crab',{featured:true,most:true}),
+ M('1 lb Shrimp',24.50,'Shrimp, steamed or boiled in Cajun seasoning','By The Pound','1lb-shrimp',{featured:true,most:true}),
+ M('1/2 lb Shrimp',13.00,'Succulent shrimp seasoned with herbs and Cajun spices','By The Pound','half-lb-shrimp',{badge:'#3 Best seller',most:true}),
+ M('1/2 lb Crab',15.50,'1 snow crab cluster','By The Pound','half-lb-crab',{most:true}),
+ // Extras
+ M('Potatoes (2)',5.50,'Two potatoes, steamed or boiled','Extras','potatoes'),
+ M('Sausage',6.00,'Grilled sausage, seasoned with herbs and spices','Extras','sausage'),
+ M('Eggs (3)',6.00,'Three boiled eggs, a savory extra for your boil','Extras','eggs'),
+ M('Corn (2)',3.00,'Cajun corn on the cob','Extras','corn'),
+ M('Lobster Tail',15.00,'Single lobster tail','Extras','lobster-tail')]},
 {id:'la-cocina',img:'/img/la-cocina-hero.jpg',name:'La Cocina Rodante',cuisine:'Tacos · Mexican',live:true,emoji:'🌮',color:'#2FA84F',
  desc:'Street tacos, elote, and agua fresca. Tortillas pressed to order.',
- location:'Klyde Warren Park, Dallas, TX',hours:'11:00 AM – 9:00 PM',prep:12,rating:'New on TruckHop',stripeAccount:'acct_1UlMvyQikquUHqNa',paymentMode:'prepay',
- menu:[M('Al Pastor Tacos (3)',11.99,'Pork, pineapple, onion, cilantro','Mains','al-pastor-tacos'),M('Baja Fish Tacos (2)',12.99,'Crispy fish, cabbage, chipotle crema','Mains','baja-fish-tacos'),M('Carne Asada Burrito',13.99,'Steak, rice, beans, cheese, salsa verde','Mains','carne-asada-burrito'),M('Chicken Tinga Quesadilla',10.99,'Chipotle chicken, Oaxaca cheese','Mains','chicken-tinga-quesadilla'),M('Elote',5.99,'Grilled corn, mayo, cotija, tajín, lime','Sides','elote'),M('Chips & Guac',7.99,'Fresh guacamole, warm chips','Sides','chips-guac'),M('Agua Fresca',4.49,'Hibiscus or horchata','Drinks','agua-fresca')]},
+ location:'Klyde Warren Park, Dallas, TX',address:'Klyde Warren Park, Dallas, TX',phone:null,
+ hours:'11:00 AM – 9:00 PM',prep:12,rating:'New on TruckHop',stripeAccount:'acct_1UlMvyQikquUHqNa',paymentMode:'prepay',
+ categories:['Most Ordered','Mains','Sides','Drinks'],
+ menu:[M('Al Pastor Tacos (3)',11.99,'Pork, pineapple, onion, cilantro','Mains','al-pastor-tacos',{featured:true,most:true,badge:'#1 Best seller'}),
+ M('Baja Fish Tacos (2)',12.99,'Crispy fish, cabbage, chipotle crema','Mains','baja-fish-tacos',{featured:true,most:true}),
+ M('Carne Asada Burrito',13.99,'Steak, rice, beans, cheese, salsa verde','Mains','carne-asada-burrito',{featured:true,most:true}),
+ M('Chicken Tinga Quesadilla',10.99,'Chipotle chicken, Oaxaca cheese','Mains','chicken-tinga-quesadilla'),
+ M('Elote',5.99,'Grilled corn, mayo, cotija, tajín, lime','Sides','elote',{featured:true,most:true}),
+ M('Chips & Guac',7.99,'Fresh guacamole, warm chips','Sides','chips-guac'),
+ M('Agua Fresca',4.49,'Hibiscus or horchata','Drinks','agua-fresca')]},
 ...[
  ['smokin-q','Smokin’ Q BBQ','BBQ · Brisket','🪵','#8a4b2a','Slow-smoked brisket, ribs and loaded potatoes.'],
  ['stack-roll','Stack & Roll','Burgers · Shakes','🍔','#FFC531','Smashed burgers, crinkle fries, hand-spun shakes.'],
@@ -22,5 +55,5 @@ module.exports=[
  ['noodle-van','Noodle Van','Asian Fusion','🍜','#3a6ea5','Hand-pulled noodles and bao, made to order.'],
  ['bayou-bites','Bayou Bites','Cajun','🦐','#6b4e9e','Gumbo, po’ boys and blackened catfish.'],
  ['green-mile','Green Mile Kitchen','Fresh · Vegan','🥗','#2FA84F','Grain bowls, salads and cold-pressed juices.'],
-].map(([id,name,cuisine,emoji,color,desc])=>({id,img:'/img/'+id+'-hero.jpg',name,cuisine,emoji,color,desc,live:false,location:'DFW — location coming soon',hours:'Coming soon',prep:15,rating:'Coming soon',stripeAccount:null,paymentMode:'prepay',menu:[]}))
+].map(([id,name,cuisine,emoji,color,desc])=>({id,img:'/img/'+id+'-hero.jpg',name,cuisine,emoji,color,desc,live:false,location:'DFW — location coming soon',address:'DFW — location coming soon',phone:null,hours:'Coming soon',prep:15,rating:'Coming soon',stripeAccount:null,paymentMode:'prepay',categories:[],menu:[]}))
 ];

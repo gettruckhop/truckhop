@@ -165,7 +165,7 @@ const server=http.createServer(async(req,res)=>{
       const m=truck.menu.find(m=>m.name===it.name);
       if(!m||!(it.qty>0&&it.qty<=50)) return send(res,400,{error:'invalid item '+it.name});
       if(soldOut.has(m.name)) return send(res,400,{error:m.name+' is sold out',errorEs:m.name+' está agotado'});
-      subtotal+=m.price*it.qty;items.push({name:m.name,price:m.price,qty:it.qty});
+      subtotal+=m.price*it.qty;items.push({name:m.label||m.name,cat:m.cat,price:m.price,qty:it.qty});
     }
     if(!items.length||!b.name) return send(res,400,{error:'items and pickup name required'});
     const tax=+(subtotal*0.0825).toFixed(2), total=+(subtotal+tax).toFixed(2);

@@ -49,6 +49,23 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const st=await j('/api/status/'+o.code);ok('guest status by code, no sign-in',st.data.order.status==='picked_up');
  const crab=await post('/api/orders',{truckId:'crab-trap',name:'Darren Demo',payMode:'sandbox-card',idempotencyKey:'test-crab-'+Date.now(),items:[{name:'Shrimp Box',qty:1}]});
  ok('Crab Trap sandbox order (platform, no connected acct yet)',crab.status===201&&crab.data.order.payment.status==='paid-sandbox');
+
+ // --- Crab Trap DoorDash-synced data (Dec 12, 2026) ---
+ const crabTruck=trucks.data.trucks.find(t=>t.id==='crab-trap');
+ ok('Crab Trap name/address/phone/rating',crabTruck.name==='The Crab Trap Dallas (Forney)'&&crabTruck.address==='7200 FM 741, Forney, TX 75126'&&crabTruck.phone==='(972) 755-9787'&&crabTruck.rating==='4.8'&&crabTruck.reviews===56);
+ ok('Crab Trap categories',JSON.stringify(crabTruck.categories)===JSON.stringify(['Most Ordered','Boxes','Trays','By The Pound','Extras']));
+ const price=n=>crabTruck.menu.find(m=>m.name===n)?.price;
+ ok('Box prices synced',price('Crab Box')===38.50&&price('Lobster Box')===43&&price('Sides Only')===18.50&&price('Crab And Shrimp Box')===33&&price('Shrimp Box')===28);
+ ok('Tray prices synced',price('Crab Tray')===220&&price('Shrimp Tray')===160&&price('Crab And Shrimp Tray')===190);
+ ok('By-the-pound prices synced',price('1 lb Crab')===29.50&&price('1 lb Shrimp')===24.50&&price('1/2 lb Shrimp')===13&&price('1/2 lb Crab')===15.50);
+ ok('Extras prices synced',price('Potatoes (2)')===5.50&&price('Sausage')===6&&price('Eggs (3)')===6&&price('Corn (2)')===3&&price('Lobster Tail')===15);
+ ok('every Crab item has cat/desc/img/label',crabTruck.menu.every(m=>m.cat&&m.desc&&m.img&&m.label));
+ ok('unique item keys despite duplicate labels',new Set(crabTruck.menu.map(m=>m.name)).size===crabTruck.menu.length&&crabTruck.menu.filter(m=>m.label==='Crab').length===2);
+ ok('best-seller badges',crabTruck.menu.find(m=>m.name==='Crab And Shrimp Box').badge==='#2 Best seller'&&crabTruck.menu.find(m=>m.name==='1/2 lb Shrimp').badge==='#3 Best seller');
+ ok('featured = Crab And Shrimp, 1 lb Crab, Crab, 1 lb Shrimp',JSON.stringify(crabTruck.menu.filter(m=>m.featured).map(m=>m.label).sort())===JSON.stringify(['1 lb Crab','1 lb Shrimp','Crab','Crab And Shrimp']));
+ ok('structured hours Thu-Sun',JSON.stringify(crabTruck.hoursByDay)===JSON.stringify([[12,16],null,null,null,[12,16],[16,20],[16,20]]));
+ const boxOrder=await post('/api/orders',{truckId:'crab-trap',name:'Box QA',payMode:'sandbox-card',idempotencyKey:'test-box-'+Date.now(),items:[{name:'Crab And Shrimp Box',qty:1},{name:'Crab Tray',qty:1}]});
+ ok('Box + Tray order resolves unique prices ($33+$220)',boxOrder.status===201&&boxOrder.data.order.subtotal===253&&boxOrder.data.order.items[0].name==='Crab And Shrimp'&&boxOrder.data.order.items[1].cat==='Trays');
  // --- Sold out ---
  const so=await post('/api/operator/soldout',{item:'Elote',soldOut:true},cocinaCrew.data.token);
  ok('crew marks sold out',so.status===200&&so.data.soldOut.includes('Elote'));
