@@ -16,8 +16,13 @@ try{db=JSON.parse(fs.readFileSync(DATA,'utf8'))}catch(e){}
 db.paused=db.paused||{};
 function save(){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(db,null,1));fs.renameSync(t,DATA)}
 // Shift state: sold-out items + closed intake per truck.
-let state={soldOut:{},closed:{}};
-try{state={soldOut:{},closed:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+// Owner state: menu price overrides + storefront template per truck.
+let state={soldOut:{},closed:{},priceOverrides:{},templates:{}};
+try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};
+const TEMPLATES=['classic','bold','minimal'];
+const priceOf=(truck,item)=>{const o=(state.priceOverrides[truck.id]||{})[item.name];
+  return typeof o==='number'?o:item.price};
 function saveState(){const t=STATEF+'.tmp';fs.writeFileSync(t,JSON.stringify(state,null,1));fs.renameSync(t,STATEF)}
 // Operator PINs: sha256(truckId:pin). Seeded demo PINs — CHANGE before any real
 // merchant uses this. Auto-seed if file missing (e.g. fresh Render disk).
@@ -68,7 +73,33 @@ function broadcastState(truckId){
 }
 function send(res,code,obj,headers){res.writeHead(code,{'Content-Type':'application/json',...(headers||{})});res.end(JSON.stringify(obj))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch(e){r({})}})})}
-const pubTruck=t=>({...t,paused:!!db.paused[t.id],closed:!!state.closed[t.id],soldOut:state.soldOut[t.id]||[]});
+const pubTruck=t=>({...t,paused:!!db.paused[t.id],closed:!!state.closed[t.id],soldOut:state.soldOut[t.id]||[],
+  template:TEMPLATES.includes(state.templates[t.id])?state.templates[t.id]:'classic',
+  menu:t.menu.map(m=>({...m,price:priceOf(t,m),
+    priceOverridden:typeof (state.priceOverrides[t.id]||{})[m.name]==='number'}))});
+// Sales day boundaries in America/Chicago (truck-local), as YYYY-MM-DD keys.
+const chiDay=d=>new Date(d).toLocaleDateString('en-CA',{timeZone:'America/Chicago'});
+function truckStats(truckId){
+  const mine=db.orders.filter(o=>o.truckId===truckId);
+  const todayKey=chiDay(Date.now());
+  const dayKey=offset=>chiDay(Date.now()-offset*86400000);
+  const agg=list=>({sales:+list.reduce((s,o)=>s+o.total,0).toFixed(2),orders:list.length});
+  const todayList=mine.filter(o=>chiDay(o.createdAt)===todayKey);
+  const today=agg(todayList);
+  const last7=[6,5,4,3,2,1,0].map(off=>{
+    const key=dayKey(off),list=mine.filter(o=>chiDay(o.createdAt)===key);
+    return{date:key,...agg(list)}});
+  const byItem={};
+  for(const o of mine)for(const i of o.items){
+    const k=i.name+(i.cat?' ('+i.cat+')':'');
+    byItem[k]=byItem[k]||{name:k,qty:0,revenue:0};
+    byItem[k].qty+=i.qty;byItem[k].revenue+=i.price*i.qty;}
+  const topItems=Object.values(byItem)
+    .map(x=>({...x,revenue:+x.revenue.toFixed(2)}))
+    .sort((a,b)=>b.qty-a.qty||b.revenue-a.revenue).slice(0,5);
+  return{truckId,today:{...today,avgTicket:today.orders?+(today.sales/today.orders).toFixed(2):0},
+    last7,topItems,recent:mine.slice(-10).reverse().map(pubOrder)};
+}
 // Never expose full phone via API/SSE/operator UI — masked last-4 only.
 const pubOrder=o=>{if(!o)return o;const {phone,...rest}=o;return {...rest,phoneMasked:sms.maskPhone(phone)}};
 function notifySms(order,event){ // fire-and-forget; failures never block order flow
@@ -112,11 +143,42 @@ const server=http.createServer(async(req,res)=>{
     return send(res,200,{truckId:s.truckId,truckName:truck?truck.name:s.truckId,role:s.role,demo:true,
       paused:!!db.paused[s.truckId],closed:!!state.closed[s.truckId],soldOut:state.soldOut[s.truckId]||[]});
   }
-  if(p==='/api/operator/settings'){ // owner-only stub (team/payment config later)
+  if(p==='/api/operator/settings'){ // owner-only (team/payment config later)
     const s=requireOp(req,res,null,'owner');if(!s)return;
     const truck=trucks.find(t=>t.id===s.truckId);
-    return send(res,200,{truckId:truck.id,name:truck.name,location:truck.location,hours:truck.hours,
-      prep:truck.prep,paymentMode:truck.paymentMode,stripeConnected:!!truck.stripeAccount});
+    return send(res,200,{truckId:truck.id,name:truck.name,location:truck.location,
+      address:truck.address||truck.location,phone:truck.phone||null,hours:truck.hours,
+      prep:truck.prep,paymentMode:truck.paymentMode,stripeConnected:!!truck.stripeAccount,
+      template:TEMPLATES.includes(state.templates[truck.id])?state.templates[truck.id]:'classic',
+      paymentStatus:'sandbox',smsStatus:'simulated'});
+  }
+  if(p==='/api/operator/stats'){ // owner dashboard numbers, this truck only
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    return send(res,200,truckStats(s.truckId));
+  }
+  if(p==='/api/operator/menu-price'&&req.method==='PATCH'){
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req),truck=trucks.find(t=>t.id===s.truckId);
+    const item=truck.menu.find(m=>m.name===b.item);
+    if(!item) return send(res,400,{error:'item not on menu'});
+    state.priceOverrides[s.truckId]=state.priceOverrides[s.truckId]||{};
+    if(b.price===null){delete state.priceOverrides[s.truckId][b.item]}
+    else{
+      const price=+b.price;
+      if(!(price>0&&price<=1000)) return send(res,400,{error:'price must be $0.01–$1000'});
+      state.priceOverrides[s.truckId][b.item]=+price.toFixed(2);
+    }
+    saveState();broadcastState(s.truckId);
+    audit('price_override',{truckId:s.truckId,role:s.role,item:b.item,price:b.price});
+    return send(res,200,{ok:true,item:b.item,price:priceOf(truck,item)});
+  }
+  if(p==='/api/operator/template'&&req.method==='POST'){
+    const s=requireOp(req,res,null,'owner');if(!s)return;
+    const b=await body(req);
+    if(!TEMPLATES.includes(b.template)) return send(res,400,{error:'unknown template'});
+    state.templates[s.truckId]=b.template;saveState();broadcastState(s.truckId);
+    audit('template',{truckId:s.truckId,role:s.role,template:b.template});
+    return send(res,200,{ok:true,template:b.template});
   }
   if(p==='/api/operator/soldout'&&req.method==='POST'){
     const s=requireOp(req,res);if(!s)return;
@@ -165,7 +227,8 @@ const server=http.createServer(async(req,res)=>{
       const m=truck.menu.find(m=>m.name===it.name);
       if(!m||!(it.qty>0&&it.qty<=50)) return send(res,400,{error:'invalid item '+it.name});
       if(soldOut.has(m.name)) return send(res,400,{error:m.name+' is sold out',errorEs:m.name+' está agotado'});
-      subtotal+=m.price*it.qty;items.push({name:m.label||m.name,cat:m.cat,price:m.price,qty:it.qty});
+      const price=priceOf(truck,m); // owner override wins over menu list price
+      subtotal+=price*it.qty;items.push({name:m.label||m.name,cat:m.cat,price,qty:it.qty});
     }
     if(!items.length||!b.name) return send(res,400,{error:'items and pickup name required'});
     const tax=+(subtotal*0.0825).toFixed(2), total=+(subtotal+tax).toFixed(2);
@@ -194,10 +257,12 @@ const server=http.createServer(async(req,res)=>{
     const flow=['new','preparing','ready','picked_up'];
     const next=b.to||flow[flow.indexOf(o.status)+1];
     if(!flow.includes(next)) return send(res,400,{error:'invalid transition'});
-    const changed=next!==o.status;
-    o.status=next;o.history.push({status:next,at:new Date().toISOString()});save();broadcast('order',pubOrder(o));
-    audit('advance',{truckId:o.truckId,role:s.role,orderId:o.id,to:next});
-    if(changed&&['preparing','ready','picked_up'].includes(next)) notifySms(o,next);
+    const from=o.status,changed=next!==o.status;
+    const recall=from==='picked_up'&&next==='ready'; // bumped by mistake: back to Ready
+    o.status=next;o.history.push({status:next,at:new Date().toISOString(),...(recall?{recall:true}:{})});
+    save();broadcast('order',pubOrder(o));
+    audit(recall?'recall':'advance',{truckId:o.truckId,role:s.role,orderId:o.id,from,to:next});
+    if(changed&&!recall&&['preparing','ready','picked_up'].includes(next)) notifySms(o,next);
     return send(res,200,{order:pubOrder(o)});
   }
   if(p==='/api/pause'&&req.method==='POST'){

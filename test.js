@@ -96,6 +96,40 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('4 simulated SMS logged (new/preparing/ready/picked_up)',log.length===4&&log.every(e=>e.status==='simulated'));
  ok('first SMS ES + STOP + code + link',/Pedido confirmado/.test(log[0]?.body||'')&&/STOP/.test(log[0]?.body||'')&&log[0].body.includes(smsOrder.data.order.code)&&log[0].body.includes('truckhop.onrender.com'));
  ok('ready SMS says LISTO',/LISTO/.test(log[2]?.body||''));
+ // --- Owner dashboard / KDS (Dec 12, 2026) ---
+ const statsCrew=await j('/api/operator/stats',{headers:{Authorization:'Bearer '+cocinaCrew.data.token}});
+ ok('crew cannot stats (403)',statsCrew.status===403);
+ const stats=await j('/api/operator/stats',{headers:{Authorization:'Bearer '+cocinaOwner.data.token}});
+ ok('owner stats OK',stats.status===200&&stats.data.truckId==='la-cocina');
+ ok('stats today sales/orders/avg',stats.data.today.orders>=1&&stats.data.today.sales>0&&stats.data.today.avgTicket>0);
+ ok('stats last7 = 7 days',Array.isArray(stats.data.last7)&&stats.data.last7.length===7&&stats.data.last7[6].orders===stats.data.today.orders);
+ ok('stats top items + recent',stats.data.topItems.length>=1&&stats.data.topItems[0].qty>=1&&stats.data.recent.length>=1);
+ const patch=(p,body,token)=>j(p,{method:'PATCH',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+ const priceCrew=await patch('/api/operator/menu-price',{item:'Elote',price:9.99},cocinaCrew.data.token);
+ ok('crew cannot edit price (403)',priceCrew.status===403);
+ const priceSet=await patch('/api/operator/menu-price',{item:'Elote',price:9.99},cocinaOwner.data.token);
+ ok('owner price override set',priceSet.status===200&&priceSet.data.price===9.99);
+ const trucks3=await j('/api/trucks');
+ ok('override visible customer side',trucks3.data.trucks.find(t=>t.id==='la-cocina').menu.find(m=>m.name==='Elote').price===9.99);
+ const priceOrder=await post('/api/orders',{truckId:'la-cocina',name:'Price QA',idempotencyKey:'test-price-'+Date.now(),items:[{name:'Elote',qty:2}]});
+ ok('order pricing uses override ($9.99x2)',priceOrder.status===201&&priceOrder.data.order.subtotal===19.98&&priceOrder.data.order.items[0].price===9.99);
+ const priceBad=await patch('/api/operator/menu-price',{item:'Elote',price:0},cocinaOwner.data.token);
+ ok('invalid price rejected (400)',priceBad.status===400);
+ const priceReset=await patch('/api/operator/menu-price',{item:'Elote',price:null},cocinaOwner.data.token);
+ const trucks4=await j('/api/trucks');
+ ok('price reset restores menu price',priceReset.status===200&&trucks4.data.trucks.find(t=>t.id==='la-cocina').menu.find(m=>m.name==='Elote').price===5.99);
+ const tplCrew=await post('/api/operator/template',{template:'bold'},cocinaCrew.data.token);
+ ok('crew cannot set template (403)',tplCrew.status===403);
+ const tplSet=await post('/api/operator/template',{template:'bold'},cocinaOwner.data.token);
+ const trucks5=await j('/api/trucks');
+ ok('template persists to customer payload',tplSet.status===200&&trucks5.data.trucks.find(t=>t.id==='la-cocina').template==='bold');
+ const tplBad=await post('/api/operator/template',{template:'neon'},cocinaOwner.data.token);
+ ok('unknown template rejected (400)',tplBad.status===400);
+ await post('/api/operator/template',{template:'classic'},cocinaOwner.data.token);
+ const recall=await post(`/api/orders/${o.id}/advance`,{to:'ready'},cocinaCrew.data.token);
+ ok('recall picked_up -> ready (crew)',recall.status===200&&recall.data.order.status==='ready');
+ const rebump=await post(`/api/orders/${o.id}/advance`,{},cocinaCrew.data.token);
+ ok('re-bump after recall -> picked_up',rebump.data.order.status==='picked_up');
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
