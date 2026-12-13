@@ -231,13 +231,79 @@ body.opmode footer{color:#666}
 .sliderrow .sv2{flex:0 0 48px;text-align:right;font-variant-numeric:tabular-nums}
 .custombadge{background:#123524;color:#7ee2a0;border-radius:99px;padding:2px 10px;font-size:12px;font-weight:900}
 .delbtn{border:2px solid #e5484d;background:#3a1518;color:#ff7a7e;border-radius:99px;padding:9px 14px;font-weight:800;cursor:pointer}
+
+/* Responsive overflow guard + header nav (Dec 12 phone screenshot fix) */
+html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
+body{position:relative}
+img,video,table{max-width:100%}
+.wrap,.hero,.grid,.card,.panel,.bigcard,.item{min-width:0;max-width:100%}
+.grid{grid-template-columns:repeat(auto-fill,minmax(min(240px,100%),1fr))}
+header{max-width:100vw}
+header .brandbox{min-width:0}
+.topnav{display:flex;gap:8px;align-items:center;flex:none}
+.meta,.row span{overflow-wrap:anywhere}
+@media(max-width:640px){
+ header{flex-wrap:wrap;padding:10px 12px;gap:8px}
+ header img{width:34px;height:34px}
+ .brand{font-size:20px}.tag{display:none}
+ header .sp{display:none}
+ .topnav{flex:1 1 100%;order:3;gap:6px}
+ .topnav .pill{flex:1;padding:7px 4px;font-size:13px;text-align:center;white-space:nowrap}
+ .hero{padding:24px 16px 20px}.hero h1{font-size:26px}
+ .wrap{padding:14px 12px}
+ .cattabs{top:108px}
+ .myorder{top:104px}
+ section.catsec,#checkoutPanel{scroll-margin-top:168px}
+ .code{font-size:40px;letter-spacing:5px}
+}
+/* Founder Admin design */
+.admwrap{max-width:1180px}
+.admhero{background:linear-gradient(135deg,var(--char),#343943);color:#fff;border-radius:20px;padding:24px 22px;margin:4px 0 18px;display:flex;align-items:flex-start;gap:16px;flex-wrap:wrap;box-shadow:0 8px 24px rgba(34,37,42,.18)}
+.admhero h1{margin:0;font-size:30px;letter-spacing:-.5px}
+.admhero h1 span{color:var(--orange)}
+.admhero p{margin:6px 0 0;opacity:.82;font-size:14px;line-height:1.5;max-width:640px}
+.admhero .sp{flex:1}
+.admhero .btn{width:auto;padding:10px 18px;font-size:14px;background:transparent;border:2px solid #5a606b}
+.admgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:12px;margin-bottom:14px}
+.admcard{background:#fff;border:2px solid transparent;border-top:5px solid var(--yellow);border-radius:16px;padding:16px;text-align:left;cursor:pointer;box-shadow:0 4px 16px rgba(0,0,0,.07);font:inherit;color:var(--char);min-width:0}
+.admcard:hover{border-color:var(--orange)}
+.admcard .alabel{color:var(--orange);font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:.5px}
+.admcard .aval{font-size:32px;font-weight:900;line-height:1.15;margin:4px 0 2px}
+.admcard .asub{color:#777;font-size:13px;line-height:1.4}
+.admcard.money{border-top-color:var(--green)}
+.admpanel{background:#fff;border-radius:18px;padding:20px;box-shadow:0 4px 18px rgba(0,0,0,.08);margin:14px 0;min-width:0}
+.admpanel h3{margin:0 0 12px;font-size:19px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.admpanel h3 .btn{width:auto;padding:7px 16px;font-size:14px;margin-left:auto}
+.admalerts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(320px,100%),1fr));gap:12px}
+.admalerts .admpanel{margin:0}
+.admrow{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid #f0e9df;font-size:14px}
+.admrow:last-child{border-bottom:0}
+.admrow span:last-child{text-align:right;color:#555}
+.admtablewrap{overflow-x:auto;-webkit-overflow-scrolling:touch;border:1px solid #f0e9df;border-radius:12px}
+.admtable{width:100%;min-width:760px;border-collapse:collapse;font-size:14px}
+.admtable th{text-align:left;text-transform:uppercase;font-size:11px;letter-spacing:.5px;color:#888;padding:10px 12px;background:#fff8f0;border-bottom:2px solid #f0e9df;white-space:nowrap}
+.admtable td{padding:11px 12px;border-bottom:1px solid #f5efe4;vertical-align:top}
+.admtable tbody tr{cursor:pointer}
+.admtable tbody tr:hover{background:#fff3e8}
+.admform{display:grid;grid-template-columns:1fr 1fr;gap:4px 16px;margin-top:14px}
+.admform label{font-weight:800;font-size:13px;color:#555;display:block;margin-top:8px}
+.admform .full{grid-column:1/-1}
+.admsignin{max-width:460px;margin:36px auto}
+.admerr{color:#c0392b;font-weight:800}
+@media(max-width:640px){
+ .admhero{padding:18px 16px}.admhero h1{font-size:24px}
+ .admgrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .admcard{padding:13px}.admcard .aval{font-size:25px}
+ .admpanel{padding:16px 14px}
+ .admform{grid-template-columns:1fr}
+}
 </style></head><body>
-<header><img src="/logo.png" alt=""><div><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
-<div class="sp"></div>
+<header><img src="/logo.png" alt=""><div class="brandbox"><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
+<div class="sp"></div><nav class="topnav">
 <button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
 <button class="pill" id="custBtn" onclick="setView('customer')">Customer</button>
 <button class="pill" id="opBtn" onclick="setView('operator')">Operator</button>
-<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button></header>
+<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button></nav></header>
 <div id="myOrderBar"></div><div id="app"></div>
 <footer>TruckHop · gettruckhop.com · Build v4 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
 <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
@@ -1122,10 +1188,10 @@ const stageLabel=s=>({prospect:'Prospects',demo:'Demos',pilot:'Pilots',paying:'P
 function renderAdmin(){
  document.body.classList.remove('opmode');
  if(!founderToken){
-  $('#app').innerHTML=`<div class="wrap"><div class="panel" style="max-width:460px;margin:36px auto">
+  $('#app').innerHTML=`<div class="wrap admwrap"><div class="panel admsignin">
    <h2>🔐 Founder Admin</h2><p class="meta">Founder only — separate from operator PINs.
    Merchant overview + roster (synthetic/manual records, no live billing).</p>
-   ${adminErr?`<p style="color:#c0392b"><b>${esc(adminErr)}</b></p>`:''}
+   ${adminErr?`<p class="admerr"><b>${esc(adminErr)}</b></p>`:''}
    <label>Founder password</label>
    <input id="founderPw" type="password" autocomplete="current-password"
      onkeydown="if(event.key==='Enter')founderSignin()">
@@ -1133,14 +1199,14 @@ function renderAdmin(){
    <p class="meta">MFA (TOTP) pending — password + audit for v1 test slice.</p></div></div>`;return}
  if(!adminData){$('#app').innerHTML='<div class="wrap"><p>Loading admin…</p></div>';loadAdmin();return}
  const o=adminData.overview,rv=o.revenue;
- const card=(label,val,stage,sub)=>`<button class="card" style="text-align:left;cursor:pointer"
-   onclick="adminStageFilter('${stage}')"><div class="b"><div class="cuisine">${label}</div>
-   <h3 style="font-size:30px">${val}</h3><div class="meta">${sub||''}</div></div></button>`;
- const alertList=(title,items,fmt)=>items.length?`<div class="panel"><h3>${title} (${items.length})</h3>
-   ${items.map(i=>`<div class="row"><span>${esc(i.name)}</span><span>${esc(fmt(i))}</span></div>`).join('')}</div>`:'';
+ const card=(label,val,stage,sub,moneyCard)=>`<button class="admcard${moneyCard?' money':''}"
+   onclick="adminStageFilter('${stage}')"><div class="alabel">${label}</div>
+   <div class="aval">${val}</div><div class="asub">${sub||''}</div></button>`;
+ const alertList=(title,items,fmt)=>items.length?`<div class="admpanel"><h3>${title} (${items.length})</h3>
+   ${items.map(i=>`<div class="admrow"><span>${esc(i.name)}</span><span>${esc(fmt(i))}</span></div>`).join('')}</div>`:'';
  const sel=(id,val,opts)=>`<select id="${id}">${opts.map(op=>
    `<option value="${op}" ${op===val?'selected':''}>${op}</option>`).join('')}</select>`;
- const detail=adminDetail?`<div class="panel"><h3>${esc(adminDetail.name)}
+ const detail=adminDetail?`<div class="admpanel"><h3>${esc(adminDetail.name)}
    <span class="badge soon">synthetic</span></h3>
    <div class="meta">Owner: ${esc(adminDetail.owner)} · Storefronts: ${esc((adminDetail.storefronts||[]).join(', ')||'Unknown')}
    · Plan: ${esc(adminDetail.plan?.name||'Unknown')}${adminDetail.plan?.verified?' · '+money(adminDetail.plan.priceMonthly||0)+'/'+esc(adminDetail.plan.interval):' · Unverified'}
@@ -1148,54 +1214,54 @@ function renderAdmin(){
    · Kit: ${esc(adminDetail.kit?.assetTag||'none')} (${esc(adminDetail.kit?.status||'none')})
    ${adminDetail.kit?.deposit?'· deposit '+money(adminDetail.kit.deposit.amount)+' refundable ('+esc(adminDetail.kit.deposit.status)+')':''}
    · Cash collected: ${money(adminDetail.cashCollected?.amount||0)}${adminDetail.cashCollected?.verified?' verified':' Unverified'}</div>
-   <label>Lifecycle</label>${sel('admLifecycle',adminDetail.lifecycle,['prospect','demo','pilot','paying','past_due','paused','closed'])}
-   <label>Billing status (tracking only)</label>${sel('admBilling',adminDetail.billingStatus,['unknown','demo','trial','current','past_due','paused','closed'])}
-   <label>Agreement status</label>${sel('admAgreement',adminDetail.agreementStatus,['unknown','not_required','missing','sent','signed'])}
-   <label>Kit asset tag</label><input id="admKitTag" value="${esc(adminDetail.kit?.assetTag||'')}">
-   <label>Kit status</label>${sel('admKitStatus',adminDetail.kit?.status||'none',['none','available','assigned','assigned_unverified','in_repair','return_due','returned'])}
-   <label>Next action</label><input id="admNext" value="${esc(adminDetail.nextAction||'')}">
-   ${adminErr?`<p style="color:#c0392b"><b>${esc(adminErr)}</b></p>`:''}
+   <div class="admform"><div><label>Lifecycle</label>${sel('admLifecycle',adminDetail.lifecycle,['prospect','demo','pilot','paying','past_due','paused','closed'])}
+   </div><div><label>Billing status (tracking only)</label>${sel('admBilling',adminDetail.billingStatus,['unknown','demo','trial','current','past_due','paused','closed'])}</div>
+   <div><label>Agreement status</label>${sel('admAgreement',adminDetail.agreementStatus,['unknown','not_required','missing','sent','signed'])}</div>
+   <div><label>Kit asset tag</label><input id="admKitTag" value="${esc(adminDetail.kit?.assetTag||'')}"></div>
+   <div><label>Kit status</label>${sel('admKitStatus',adminDetail.kit?.status||'none',['none','available','assigned','assigned_unverified','in_repair','return_due','returned'])}</div>
+   <div class="full"><label>Next action</label><input id="admNext" value="${esc(adminDetail.nextAction||'')}"></div></div>
+   ${adminErr?`<p class="admerr"><b>${esc(adminErr)}</b></p>`:''}
    <button class="btn green" onclick="adminSave()">Save tracking fields</button>
    <p class="meta">Tracking only — never charges, refunds, PIN resets, or order changes. Every edit is audited.</p>
    <h4>History</h4>${(adminDetail.history||[]).slice().reverse().map(h=>
-     `<div class="row"><span>${esc((h.at||'').slice(0,10))} · ${esc(h.actor||'')}</span>
+     `<div class="admrow"><span>${esc((h.at||'').slice(0,10))} · ${esc(h.actor||'')}</span>
       <span>${esc(h.field?h.field+': '+JSON.stringify(h.from)+' → '+JSON.stringify(h.to):h.note||'')}</span></div>`).join('')}
   </div>`:'';
- $('#app').innerHTML=`<div class="wrap">
-  <div class="hero" style="padding:26px 10px"><h1>Founder Admin</h1>
+ $('#app').innerHTML=`<div class="wrap admwrap">
+  <div class="admhero"><div><h1>Founder <span>Admin</span></h1>
    <p>Synthetic/manual records · demo excluded from live totals · source: ${esc(rv.source)}
-   · last verified ${esc((rv.lastVerified||'Unknown').slice(0,10))}</p>
-   <button class="btn dark" onclick="founderSignout()">Sign out</button></div>
-  <div class="grid">
+   · last verified ${esc((rv.lastVerified||'Unknown').slice(0,10))}</p></div>
+   <div class="sp"></div><button class="btn dark" onclick="founderSignout()">Sign out</button></div>
+  <div class="admgrid">
    ${Object.keys(o.counts).map(s=>card(stageLabel(s),o.counts[s],s,'tap to filter roster')).join('')}
-   ${card('Recurring MRR',money(rv.recurringMRR),'paying','verified paying only')}
-   ${card('Cash collected',money(rv.cashCollected),'all','verified manual records')}
-   ${card('Merchant gross sales',money(rv.merchantGrossSales),'all','live orders only, sandbox excluded')}
-   ${card('Refundable deposits held',money(rv.refundableDepositsHeld),'all','not revenue')}
+   ${card('Recurring MRR',money(rv.recurringMRR),'paying','verified paying only',true)}
+   ${card('Cash collected',money(rv.cashCollected),'all','verified manual records',true)}
+   ${card('Merchant gross sales',money(rv.merchantGrossSales),'all','live orders only, sandbox excluded',true)}
+   ${card('Refundable deposits held',money(rv.refundableDepositsHeld),'all','not revenue',true)}
   </div>
   <p class="meta">${esc(rv.note)}</p>
-  ${alertList('⚠️ Past due',o.pastDue,i=>i.billingStatus+' · '+i.nextAction)}
+  <div class="admalerts">${alertList('⚠️ Past due',o.pastDue,i=>i.billingStatus+' · '+i.nextAction)}
   ${alertList('📄 Missing agreements',o.missingAgreements,i=>i.agreementStatus)}
   ${alertList('⏳ Trial expirations',o.trialExpirations,i=>i.trialEndsAt)}
   ${alertList('🔁 Renewals (30d)',o.renewals,i=>i.renewalDate)}
-  ${alertList('🧰 Equipment action',o.equipmentAction,i=>(i.assetTag||'')+' '+i.status)}
-  <div class="panel"><h3>Orders by source — completed only</h3>
+  ${alertList('🧰 Equipment action',o.equipmentAction,i=>(i.assetTag||'')+' '+i.status)}</div>
+  <div class="admpanel"><h3>Orders by source — completed only</h3>
    ${o.ordersBySource.length?o.ordersBySource.map(s=>
-     `<div class="row"><span>?src=${esc(s.source)}</span><span>${s.completedOrders} orders · ${money(s.gross)}</span></div>`).join('')
+     `<div class="admrow"><span>?src=${esc(s.source)}</span><span>${s.completedOrders} orders · ${money(s.gross)}</span></div>`).join('')
      :'<p class="meta">No completed orders yet.</p>'}
    <p class="meta">${esc(o.ordersBySourceNote)}</p></div>
-  <div class="panel"><h3>Merchant roster ${adminStage!=='all'?'· '+stageLabel(adminStage):''}
+  <div class="admpanel"><h3>Merchant roster ${adminStage!=='all'?'· '+stageLabel(adminStage):''}
     <button class="btn ghost" onclick="adminStageFilter('all')">All</button></h3>
-   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
-   <tr><th align="left">Merchant</th><th align="left">Owner</th><th align="left">Storefronts</th>
-   <th align="left">Stage</th><th align="left">Billing</th><th align="left">Agreement</th>
-   <th align="left">Kit</th><th align="left">Next action</th></tr>
+   <div class="admtablewrap"><table class="admtable"><thead>
+   <tr><th>Merchant</th><th>Owner</th><th>Storefronts</th>
+   <th>Stage</th><th>Billing</th><th>Agreement</th>
+   <th>Kit</th><th>Next action</th></tr></thead><tbody>
    ${adminData.merchants.map(m=>`<tr style="cursor:pointer" onclick="adminOpen('${m.id}')">
      <td>${esc(m.name)} ${m.lifecycle==='demo'?'<span class="badge soon">demo excluded</span>':''}</td>
      <td>${esc(m.owner)}</td><td>${esc((m.storefronts||[]).join(', '))}</td>
      <td>${esc(m.lifecycle)}</td><td>${esc(m.billingStatus)}</td><td>${esc(m.agreementStatus)}</td>
      <td>${esc(m.kit?.assetTag||'—')} ${esc(m.kit?.status||'')}</td><td>${esc(m.nextAction||'Unknown')}</td></tr>`).join('')}
-   </table></div><p class="meta">Tap a merchant for detail + tracking edits.</p></div>
+   </tbody></table></div><p class="meta">Tap a merchant for detail + tracking edits.</p></div>
   ${detail}</div>`;
 }
 
