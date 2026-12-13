@@ -435,6 +435,17 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    /#checkoutPanel\{scroll-margin-top:150px/.test(homeHtml));
  ok('view-cart bar hides while checkout visible',
    /watchCheckout/.test(homeHtml)&&/hidebar/.test(homeHtml)&&/id="cartBar"/.test(homeHtml));
+ // --- Screen Wake Lock (Dec 12, 2026: locked iPad = no ding) ---
+ ok('operator wake lock requested + guarded for unsupported browsers',
+   /navigator\.wakeLock\.request\('screen'\)/.test(homeHtml)
+   &&/'wakeLock' in navigator/.test(homeHtml)&&/catch\(e\)\{wakeLock=null;wakeState='hint'\}/.test(homeHtml));
+ ok('wake lock re-requested on visibility return, released on sign-out/customer',
+   /visibilitychange/.test(homeHtml)&&/requestWakeLock\(true\)/.test(homeHtml)
+   &&/releaseWakeLock\(\);\s*await fetch\('\/api\/operator\/signout'/.test(homeHtml)
+   &&/wakeWanted=\(\)=>view==='operator'&&!!opSession/.test(homeHtml));
+ ok('wake indicator EN/ES + Auto-Lock hint in operator header',
+   /id="wakeIndicator"/.test(homeHtml)&&/Screen stays on/.test(homeHtml)
+   &&/Pantalla siempre encendida/.test(homeHtml)&&/Set Auto-Lock: Never/.test(homeHtml));
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
