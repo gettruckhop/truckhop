@@ -446,6 +446,35 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('wake indicator EN/ES + Auto-Lock hint in operator header',
    /id="wakeIndicator"/.test(homeHtml)&&/Screen stays on/.test(homeHtml)
    &&/Pantalla siempre encendida/.test(homeHtml)&&/Set Auto-Lock: Never/.test(homeHtml));
+ // --- Unified status + sound (Dec 12, 2026 10:57 PM Darren bugs) ---
+ ok('single truckStatus: closed>paused>ahead>open, customer+operator',
+   /function truckStatus\(tr,operator\)/.test(homeHtml)
+   &&/key:'ahead',cls:'soon'/.test(homeHtml)
+   &&/t\(\)\.order\+\(hs\.opensLabel/.test(homeHtml)
+   &&/operator\?t\(\)\.accepting:t\(\)\.open/.test(homeHtml)
+   &&/truckStatus\(tr,true\)/.test(homeHtml));
+ ok('no contradictory Ordering-open + Closed store header',
+   !/orderLater/.test(homeHtml.split('function renderTruck')[1].split('function ')[0]||'')
+   &&/opensLabel=t\(\)\.opens/.test(homeHtml));
+ ok('audio primed/resumed on any operator tap + sign-in gesture',
+   /addEventListener\('pointerdown'/.test(homeHtml)
+   &&/primeAudio\(false\); \/\/ inside tap gesture/.test(homeHtml)
+   &&/await audioCtx\.resume\(\)/.test(homeHtml)
+   &&/audioCtx\.onstatechange/.test(homeHtml));
+ ok('beep resumes suspended context instead of dropping tone; loud triple',
+   /state!=='running'\)\{ \/\/ suspended: resume, then ding/.test(homeHtml)
+   &&/\[0,0\.24,0\.48\]/.test(homeHtml)&&/0\.55/.test(homeHtml));
+ ok('prominent Enable sound when not running + Sound on/off EN/ES indicator',
+   /soundRunning\(\)\s*\?`<button class="btn ghost" onclick="toggleMute\(\)">/.test(homeHtml)
+   &&/`<button class="btn" onclick="enableSound\(\)">/.test(homeHtml)
+   &&/id="soundIndicator"/.test(homeHtml)
+   &&/Sound on/.test(homeHtml)&&/Sonido encendido/.test(homeHtml)
+   &&/Sound off/.test(homeHtml)&&/Sonido apagado/.test(homeHtml));
+ ok('repeat ding 15s while Needs Action waits; mute persisted',
+   /setInterval\(\(\)=>\{if\(!muted\)beep\(\)\},15000\)/.test(homeHtml)
+   &&/o\.status==='new'/.test(homeHtml)
+   &&/localStorage\.th_muted=muted\?'1':'0'/.test(homeHtml)
+   &&/syncDingRepeat\(\)/.test(homeHtml));
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
