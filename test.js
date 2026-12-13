@@ -475,6 +475,91 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    &&/o\.status==='new'/.test(homeHtml)
    &&/localStorage\.th_muted=muted\?'1':'0'/.test(homeHtml)
    &&/syncDingRepeat\(\)/.test(homeHtml));
+ // --- Founder Admin v1 (Dec 12, 2026 Vision scope) ---
+ const FPW=process.env.FOUNDER_TEST_PASSWORD;
+ ok('FOUNDER_TEST_PASSWORD env provided for admin tests',!!FPW);
+ const admNoAuth=await j('/api/admin/overview');
+ ok('admin overview requires founder sign-in (401)',admNoAuth.status===401);
+ const admOp=await j('/api/admin/overview',{headers:{Authorization:'Bearer '+cocinaOwner.data.token}});
+ ok('operator session blocked from admin (403)',admOp.status===403);
+ const admWrong=await post('/api/admin/signin',{password:'wrong-password'});
+ ok('wrong founder password rejected (401)',admWrong.status===401);
+ const adm=await post('/api/admin/signin',{password:FPW});
+ ok('founder sign-in (separate from operator PINs)',adm.status===200&&adm.data.role==='founder'&&!!adm.data.token);
+ const fH={headers:{Authorization:'Bearer '+adm.data.token}};
+ const founderAsOp=await j('/api/operator/me',fH);
+ ok('founder token is not an operator session (401)',founderAsOp.status===401);
+ const ov=await j('/api/admin/overview',fH);
+ ok('overview counts by lifecycle (7 synthetic, 1 each stage)',
+   ov.status===200&&ov.data.totalMerchants>=7
+   &&['prospect','demo','pilot','paying','past_due','paused','closed'].every(s=>ov.data.counts[s]>=1));
+ ok('overview alerts: past-due, missing agreement, equipment action',
+   ov.data.pastDue.some(m=>m.id==='m-pastdue')
+   &&ov.data.missingAgreements.some(m=>m.id==='m-paused')
+   &&ov.data.equipmentAction.some(m=>m.id==='m-paused'));
+ ok('trial expirations + renewals arrays present',
+   Array.isArray(ov.data.trialExpirations)&&Array.isArray(ov.data.renewals));
+ const rv=ov.data.revenue;
+ ok('MRR = verified paying only ($39); contracted incl past-due ($78)',
+   rv.recurringMRR===39&&rv.contractedMRR===78);
+ ok('cash collected excludes demo fixture ($78+$39+$117=234, not +$999)',
+   rv.cashCollected===234);
+ ok('refundable Kit deposits separate, not revenue ($300 held)',
+   rv.refundableDepositsHeld===300&&rv.recurringMRR!==39+300);
+ ok('merchant gross sales excludes sandbox/demo (0 until live orders)',
+   rv.merchantGrossSales===0&&/sandbox\/demo excluded/.test(rv.source)&&!!rv.lastVerified);
+ const rosterPaying=await j('/api/admin/merchants?stage=paying',fH);
+ ok('roster drilldown filter stage=paying',
+   rosterPaying.data.merchants.length>=1&&rosterPaying.data.merchants.every(m=>m.lifecycle==='paying'));
+ const twoStore=rosterPaying.data.merchants.find(m=>m.id==='m-paying');
+ ok('2-storefront merchant counts once in roster/overview',
+   !!twoStore&&twoStore.storefronts.length===2
+   &&ov.data.counts.paying===rosterPaying.data.merchants.length);
+ const detail=await j('/api/admin/merchants/m-pilot',fH);
+ ok('merchant detail: kit deposit + restricted doc placeholder fields',
+   detail.data.merchant.kit.deposit.refundable===true
+   &&detail.data.merchant.kit.deposit.amount===150
+   &&'agreementDocRef' in detail.data.merchant);
+ const admPatch=await j('/api/admin/merchants/m-prospect',{method:'PATCH',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+adm.data.token},
+   body:JSON.stringify({nextAction:'Send demo link'})});
+ ok('PATCH tracking field + audit history appended',
+   admPatch.status===200&&admPatch.data.merchant.nextAction==='Send demo link'
+   &&admPatch.data.merchant.history.some(h=>h.actor==='founder'&&h.field==='nextAction'&&h.to==='Send demo link'));
+ const patchBilling=await j('/api/admin/merchants/m-paying',{method:'PATCH',
+   headers:{'Content-Type':'application/json',Authorization:'Bearer '+adm.data.token},
+   body:JSON.stringify({plan:{priceMonthly:999},cashCollected:{amount:9999}})});
+ const afterBilling=await j('/api/admin/merchants/m-paying',fH);
+ ok('PATCH cannot touch billing/plan/cash (no Stripe/billing call)',
+   patchBilling.status===400&&afterBilling.data.merchant.plan.priceMonthly===39
+   &&afterBilling.data.merchant.cashCollected.amount===78);
+ // --- Direct store links + source tracking ---
+ for(const slug of ['crab-trap','la-cocina','formula-1','chick-n-headz','don-leon','jamaica-mike','53-craft']){
+   const r=await fetch(B+'/'+slug);const html=await r.text();
+   ok('store link /'+slug+' serves app',r.status===200&&/TruckHop/.test(html)&&/pathSlug/.test(html));}
+ ok('trucks API exposes slug',trucks.data.trucks.filter(t=>t.live).every(t=>t.slug===t.id));
+ const srcOrder=await post('/api/orders',{truckId:'la-cocina',name:'Src QA',payMode:'sandbox-card',
+   idempotencyKey:'test-src-'+Date.now(),source:'barbershop-741',
+   items:[{name:'Elote',qty:1}]});
+ ok('?src= source captured on order',srcOrder.status===201&&srcOrder.data.order.source==='barbershop-741');
+ const directOrder=await post('/api/orders',{truckId:'la-cocina',name:'Direct QA',payMode:'sandbox-card',
+   idempotencyKey:'test-direct-'+Date.now(),items:[{name:'Elote',qty:1}]});
+ ok('no source defaults to direct',directOrder.data.order.source==='direct');
+ const badSrc=await post('/api/orders',{truckId:'la-cocina',name:'Bad Src',payMode:'sandbox-card',
+   idempotencyKey:'test-badsrc-'+Date.now(),source:'<script>alert(1)</script>',
+   items:[{name:'Elote',qty:1}]});
+ ok('invalid source sanitized to direct',badSrc.data.order.source==='direct');
+ for(const s of ['preparing','ready','picked_up'])
+   await post(`/api/orders/${srcOrder.data.order.id}/advance`,{},cocinaCrew.data.token);
+ const ov2=await j('/api/admin/overview',fH);
+ const srcRow=ov2.data.ordersBySource.find(s=>s.source==='barbershop-741');
+ ok('admin orders-by-source counts completed orders only',
+   !!srcRow&&srcRow.completedOrders>=1&&srcRow.gross>0);
+ const homeAdmin=await (await fetch(B+'/?view=admin')).text();
+ ok('admin UI: founder sign-in, overview cards, roster, edit tracking',
+   /Founder Admin/.test(homeAdmin)&&/renderAdmin/.test(homeAdmin)
+   &&/adminStageFilter/.test(homeAdmin)&&/Save tracking fields/.test(homeAdmin)
+   &&/demo excluded/.test(homeAdmin)&&/orderSource/.test(homeAdmin));
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();

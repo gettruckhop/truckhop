@@ -121,7 +121,7 @@ function broadcastState(truckId){
 }
 function send(res,code,obj,headers){res.writeHead(code,{'Content-Type':'application/json',...(headers||{})});res.end(JSON.stringify(obj))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch(e){r({})}})})}
-const pubTruck=t=>{const cfg=configOf(t);return{...t,
+const pubTruck=t=>{const cfg=configOf(t);return{...t,slug:t.id,
   name:cfg.profile.name||t.name,cuisine:cfg.profile.cuisine||t.cuisine,
   phone:cfg.profile.phone||null,address:cfg.schedule.address||cfg.profile.address||t.address,
   location:cfg.schedule.address||cfg.profile.address||t.location,
@@ -165,6 +165,148 @@ function notifySms(order,event){ // fire-and-forget; failures never block order 
     order.smsLog=order.smsLog||[];order.smsLog.push(entry);save();broadcast('order',pubOrder(order));
   }).catch(()=>{});
 }
+// ---- Founder Admin v1 (Dec 12, 2026, Vision scope) ----
+// Overview + merchant roster ONLY. Synthetic/manual records; NO live billing,
+// charges, refunds, PIN reset, or all-store override. Founder auth is fully
+// separate from operator PINs: own password (scrypt hash), own session map +
+// cookie. Operator sessions get 403 on /api/admin/*; founder tokens are not
+// operator sessions. MFA (TOTP) is a flagged dependency, not yet implemented.
+const MERCHF=path.join(DATADIR,'merchants.json');
+const FOUNDERF=path.join(DATADIR,'founder.json');
+const LIFECYCLES=['prospect','demo','pilot','paying','past_due','paused','closed'];
+const dayMs=86400000, isoDay=off=>new Date(Date.now()+off*dayMs).toISOString().slice(0,10);
+function seedMerchants(){const base=(id,name,owner,storefronts,lifecycle,extra)=>({
+  id,name,owner,storefronts,lifecycle,synthetic:true,
+  plan:{name:'Unknown',priceMonthly:null,interval:'Unknown',verified:false},
+  billingStatus:'unknown',agreementStatus:'unknown',agreementDate:null,
+  agreementDocRef:null, // restricted-storage placeholder; never a public link
+  kit:{assetTag:null,status:'none',deposit:null},
+  nextAction:'Unknown',services:[],startDate:null,renewalDate:null,trialEndsAt:null,
+  billingSource:'manual',cashCollected:{amount:0,verified:false,source:'manual records',lastVerified:null},
+  followups:[],history:[{at:new Date().toISOString(),actor:'seed',note:'Synthetic test record created'}],
+  ...(extra||{})});
+ return {note:'Synthetic/manual founder tracking records. Not live billing. Demo excluded from live totals.',
+  lastVerified:new Date().toISOString(),merchants:[
+  base('m-prospect','[Test] Prospect Taqueria','Unknown',['cuates-test'],'prospect',
+    {nextAction:'Discovery call',followups:[{due:isoDay(3),note:'Intro call'}]}),
+  base('m-demo','[Test] Demo Truck','Demo Owner',['la-cocina'],'demo',
+    {plan:{name:'Demo',priceMonthly:0,interval:'monthly',verified:true},billingStatus:'demo',
+     agreementStatus:'not_required',nextAction:'QA rehearsal only',
+     cashCollected:{amount:999,verified:true,source:'demo fixture — must be excluded',lastVerified:isoDay(0)}}),
+  base('m-pilot','[Test] Pilot Seafood','Pilot Owner',['crab-trap'],'pilot',
+    {plan:{name:'Founding',priceMonthly:39,interval:'monthly',verified:false},
+     billingStatus:'trial',agreementStatus:'sent',trialEndsAt:isoDay(6),startDate:isoDay(-8),
+     kit:{assetTag:'KIT-TEST-001',status:'assigned',deposit:{amount:150,refundable:true,status:'held-verified'}},
+     nextAction:'Staffed rehearsal with Kit',services:[{name:'TruckHop subscription',startDate:isoDay(-8)}]}),
+  base('m-paying','[Test] Paying BBQ Co','Paying Owner',['53-craft','jamaica-mike'],'paying',
+    {plan:{name:'Founding',priceMonthly:39,interval:'monthly',verified:true},
+     billingStatus:'current',agreementStatus:'signed',agreementDate:isoDay(-40),
+     agreementDocRef:'restricted://agreements/m-paying',startDate:isoDay(-40),renewalDate:isoDay(20),
+     kit:{assetTag:'KIT-TEST-002',status:'assigned',deposit:null},
+     cashCollected:{amount:78,verified:true,source:'manual verified record',lastVerified:isoDay(-2)},
+     nextAction:'Monthly check-in',services:[{name:'TruckHop subscription',startDate:isoDay(-40)},
+       {name:'Kit bundle',startDate:isoDay(-40)}]}),
+  base('m-pastdue','[Test] Past-Due Wings','Past-Due Owner',['chick-n-headz'],'past_due',
+    {plan:{name:'Founding',priceMonthly:39,interval:'monthly',verified:true},
+     billingStatus:'past_due',agreementStatus:'signed',agreementDate:isoDay(-70),
+     agreementDocRef:'restricted://agreements/m-pastdue',startDate:isoDay(-70),renewalDate:isoDay(-5),
+     cashCollected:{amount:39,verified:true,source:'manual verified record',lastVerified:isoDay(-35)},
+     nextAction:'Billing follow-up (manual; no charge from admin)'}),
+  base('m-paused','[Test] Paused Tacos','Paused Owner',['don-leon'],'paused',
+    {plan:{name:'Founding',priceMonthly:39,interval:'monthly',verified:true},
+     billingStatus:'paused',agreementStatus:'missing',startDate:isoDay(-90),
+     kit:{assetTag:'KIT-TEST-003',status:'return_due',deposit:{amount:150,refundable:true,status:'held-unverified'}},
+     nextAction:'Collect signed agreement + Kit return'}),
+  base('m-closed','[Test] Closed Kitchen','Closed Owner',['formula-1'],'closed',
+    {billingStatus:'closed',agreementStatus:'signed',agreementDate:isoDay(-200),
+     cashCollected:{amount:117,verified:true,source:'manual verified record',lastVerified:isoDay(-120)},
+     nextAction:'None — closed'}),
+ ]};}
+let merchantDb=null;
+try{merchantDb=JSON.parse(fs.readFileSync(MERCHF,'utf8'))}catch(e){}
+if(!merchantDb||!Array.isArray(merchantDb.merchants)){
+  merchantDb=seedMerchants();fs.writeFileSync(MERCHF,JSON.stringify(merchantDb,null,1));}
+function saveMerchants(){const t=MERCHF+'.tmp';
+  fs.writeFileSync(t,JSON.stringify(merchantDb,null,1));fs.renameSync(t,MERCHF)}
+// Founder password: env FOUNDER_PASSWORD_HASH (scrypt$saltHex$hashHex) wins;
+// else data/founder.json seeded with hashed demo password (plaintext never in
+// code/board — Darren receives it privately and should rotate via env hash).
+const scryptHash=(pw,salt)=>crypto.scryptSync(pw,salt,32).toString('hex');
+function founderHashRecord(){
+  if(process.env.FOUNDER_PASSWORD_HASH){
+    const [kind,salt,hash]=String(process.env.FOUNDER_PASSWORD_HASH).split('$');
+    if(kind==='scrypt'&&salt&&hash)return{salt,hash,source:'env'};}
+  let rec=null;try{rec=JSON.parse(fs.readFileSync(FOUNDERF,'utf8'))}catch(e){}
+  if(!rec||!rec.salt||!rec.hash){
+    const salt=crypto.randomBytes(16).toString('hex');
+    const demoPw=crypto.randomBytes(9).toString('base64url');
+    rec={note:'Founder password scrypt hash. Rotate: set FOUNDER_PASSWORD_HASH env (scrypt$salt$hash). MFA/TOTP pending.',
+      salt,hash:scryptHash(demoPw,salt),createdAt:new Date().toISOString()};
+    try{fs.writeFileSync(path.join(DATADIR,'founder-demo-password.txt'),
+      'Local dev founder password (gitignored, delete after rotating): '+demoPw+'\n')}catch(e){}
+    fs.writeFileSync(FOUNDERF,JSON.stringify(rec,null,1));}
+  return{...rec,source:'data/founder.json'};}
+const founderSessions=new Map(); // token -> {exp} — separate from operator sessions
+const founderAttempts=new Map(); // ip -> [timestamps]
+function founderSessionOf(req){
+  const auth=req.headers.authorization||'';
+  let tok=auth.startsWith('Bearer ')?auth.slice(7):null;
+  if(!tok){const m=(req.headers.cookie||'').match(/(?:^|;\s*)th_founder=([\w-]+)/);if(m)tok=m[1]}
+  if(!tok)return null;
+  const s=founderSessions.get(tok);
+  if(!s||s.exp<Date.now()){founderSessions.delete(tok);return null}
+  return{...s,token:tok};
+}
+function requireFounder(req,res){
+  const s=founderSessionOf(req);
+  if(s)return s;
+  // An operator session is authenticated but wrong realm: 403, not 401.
+  if(sessionOf(req)){send(res,403,{error:'founder access only — operator sessions cannot use admin'});return null}
+  send(res,401,{error:'founder sign-in required'});return null;
+}
+const isDemoMerchant=m=>m.lifecycle==='demo';
+function adminOverview(){
+  const ms=merchantDb.merchants,now=Date.now();
+  const counts={};for(const l of LIFECYCLES)counts[l]=ms.filter(m=>m.lifecycle===l).length;
+  const within=(d,days)=>d&&new Date(d).getTime()<=now+days*dayMs;
+  const live=ms.filter(m=>!isDemoMerchant(m));
+  const verifiedPrice=m=>m.plan&&m.plan.verified&&typeof m.plan.priceMonthly==='number'?m.plan.priceMonthly:0;
+  const demoStorefronts=new Set(ms.filter(isDemoMerchant).flatMap(m=>m.storefronts||[]));
+  const grossOrders=db.orders.filter(o=>o.status==='picked_up'&&!demoStorefronts.has(o.truckId)
+    &&!(o.payment&&o.payment.status==='paid-sandbox')); // sandbox/test excluded from live gross
+  const bySource={};
+  for(const o of db.orders.filter(o=>o.status==='picked_up')){
+    const src=o.source||'direct';
+    bySource[src]=bySource[src]||{source:src,completedOrders:0,gross:0};
+    bySource[src].completedOrders++;bySource[src].gross=+(bySource[src].gross+o.total).toFixed(2);}
+  return{generatedAt:new Date().toISOString(),synthetic:true,
+    counts,totalMerchants:ms.length,
+    trialExpirations:ms.filter(m=>['demo','pilot'].includes(m.lifecycle)&&within(m.trialEndsAt,14))
+      .map(m=>({id:m.id,name:m.name,lifecycle:m.lifecycle,trialEndsAt:m.trialEndsAt})),
+    renewals:live.filter(m=>within(m.renewalDate,30)&&m.lifecycle!=='closed')
+      .map(m=>({id:m.id,name:m.name,renewalDate:m.renewalDate,lifecycle:m.lifecycle})),
+    pastDue:ms.filter(m=>m.lifecycle==='past_due'||m.billingStatus==='past_due')
+      .map(m=>({id:m.id,name:m.name,billingStatus:m.billingStatus,nextAction:m.nextAction})),
+    missingAgreements:ms.filter(m=>['pilot','paying','past_due','paused'].includes(m.lifecycle)
+        &&m.agreementStatus!=='signed')
+      .map(m=>({id:m.id,name:m.name,agreementStatus:m.agreementStatus})),
+    equipmentAction:ms.filter(m=>m.kit&&['return_due','in_repair','assigned_unverified'].includes(m.kit.status))
+      .map(m=>({id:m.id,name:m.name,assetTag:m.kit.assetTag,status:m.kit.status})),
+    revenue:{
+      recurringMRR:+live.filter(m=>m.lifecycle==='paying').reduce((s,m)=>s+verifiedPrice(m),0).toFixed(2),
+      contractedMRR:+live.filter(m=>['paying','past_due'].includes(m.lifecycle))
+        .reduce((s,m)=>s+verifiedPrice(m),0).toFixed(2),
+      cashCollected:+live.reduce((s,m)=>s+(m.cashCollected&&m.cashCollected.verified?m.cashCollected.amount||0:0),0).toFixed(2),
+      merchantGrossSales:+grossOrders.reduce((s,o)=>s+o.total,0).toFixed(2),
+      refundableDepositsHeld:+live.reduce((s,m)=>s+(m.kit&&m.kit.deposit&&m.kit.deposit.refundable
+        &&String(m.kit.deposit.status).startsWith('held')?m.kit.deposit.amount||0:0),0).toFixed(2),
+      source:'manual verified merchant records; live orders only (sandbox/demo excluded)',
+      lastVerified:merchantDb.lastVerified||null,
+      note:'Signed contract ≠ payment. Refundable Kit deposit ≠ subscription revenue (shown separately).'},
+    ordersBySource:Object.values(bySource).sort((a,b)=>b.completedOrders-a.completedOrders),
+    ordersBySourceNote:'Completed (picked_up) orders incl. sandbox rehearsal; revenue totals above exclude demo/sandbox.'};
+}
+
 const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://x'),p=u.pathname;
   if(p==='/api/trucks') return send(res,200,{build:BUILD,trucks:trucks.map(pubTruck)});
@@ -448,7 +590,8 @@ const server=http.createServer(async(req,res)=>{
     const order={id:'TH-'+(++db.seq),code,truckId:truck.id,truckName:cfg.profile.name||truck.name,name:String(b.name).slice(0,40),
       items,subtotal:+subtotal.toFixed(2),tax,total,status:'new',payment,idempotencyKey:b.idempotencyKey,
       createdAt:now.toISOString(),pickupWindow:win.toISOString(),history:[{status:'new',at:now.toISOString()}],
-      phone:phone||null,smsOptIn:!!(phone&&b.smsOptIn),lang:b.lang==='es'?'es':'en',smsLog:[]};
+      phone:phone||null,smsOptIn:!!(phone&&b.smsOptIn),lang:b.lang==='es'?'es':'en',smsLog:[],
+      source:/^[a-z0-9][a-z0-9-_]{0,39}$/i.test(String(b.source||''))?String(b.source).toLowerCase():'direct'};
     db.orders.push(order);save();broadcast('order',pubOrder(order));notifySms(order,'new');
     return send(res,201,{order:pubOrder(order)});
   }
@@ -479,6 +622,76 @@ const server=http.createServer(async(req,res)=>{
     // Production: verify Stripe-Signature with STRIPE_WEBHOOK_SECRET (see DEPLOY.md).
     // Sandbox: acknowledge; order truth comes from verified PaymentIntent at creation.
     await body(req);return send(res,200,{received:true,note:'sandbox ack — signature verification required before live'});
+  }
+
+  // ---- Founder Admin v1 API (founder session only) ----
+  if(p==='/api/admin/signin'&&req.method==='POST'){
+    const ip=req.socket.remoteAddress||'?',now=Date.now();
+    const tries=(founderAttempts.get(ip)||[]).filter(t=>now-t<15*60000);
+    if(tries.length>=10) return send(res,429,{error:'too many founder sign-in attempts — wait 15 minutes'});
+    const b=await body(req),rec=founderHashRecord();
+    const given=Buffer.from(scryptHash(String(b.password||''),rec.salt),'hex');
+    const want=Buffer.from(rec.hash,'hex');
+    if(given.length!==want.length||!crypto.timingSafeEqual(given,want)){
+      tries.push(now);founderAttempts.set(ip,tries);
+      audit('founder_signin_failed',{});return send(res,401,{error:'wrong founder password'});}
+    founderAttempts.delete(ip);
+    const token=crypto.randomBytes(24).toString('hex');
+    founderSessions.set(token,{exp:Date.now()+SESSION_MS});
+    audit('founder_signin',{source:rec.source});
+    return send(res,200,{token,role:'founder',mfa:'pending-totp'},
+      {'Set-Cookie':`th_founder=${token}; HttpOnly; Path=/; SameSite=Lax; Max-Age=${SESSION_MS/1000}`});
+  }
+  if(p==='/api/admin/signout'&&req.method==='POST'){
+    const s=founderSessionOf(req);
+    if(s){founderSessions.delete(s.token);audit('founder_signout',{})}
+    return send(res,200,{ok:true},{'Set-Cookie':'th_founder=; HttpOnly; Path=/; SameSite=Lax; Max-Age=0'});
+  }
+  if(p.startsWith('/api/admin/')){
+    const s=requireFounder(req,res);if(!s)return;
+    if(p==='/api/admin/overview'&&req.method==='GET') return send(res,200,adminOverview());
+    if(p==='/api/admin/merchants'&&req.method==='GET'){
+      const stage=u.searchParams.get('stage');
+      if(stage&&!LIFECYCLES.includes(stage)) return send(res,400,{error:'unknown stage'});
+      const list=merchantDb.merchants.filter(m=>!stage||m.lifecycle===stage);
+      return send(res,200,{merchants:list,stage:stage||'all',synthetic:true});}
+    const mm=p.match(/^\/api\/admin\/merchants\/([\w-]+)$/);
+    if(mm&&req.method==='GET'){
+      const m=merchantDb.merchants.find(x=>x.id===mm[1]);
+      return m?send(res,200,{merchant:m}):send(res,404,{error:'merchant not found'});}
+    if(mm&&req.method==='PATCH'){ // tracking fields only; never billing/Stripe/orders
+      const m=merchantDb.merchants.find(x=>x.id===mm[1]);
+      if(!m) return send(res,404,{error:'merchant not found'});
+      const b=await body(req),changes=[],rejected=[];
+      const setField=(field,value,valid)=>{
+        if(value===undefined)return;
+        if(!valid){rejected.push(field);return}
+        if(JSON.stringify(m[field])!==JSON.stringify(value)){
+          changes.push({field,from:m[field],to:value});m[field]=value;}};
+      setField('lifecycle',b.lifecycle,LIFECYCLES.includes(b.lifecycle));
+      setField('nextAction',b.nextAction!==undefined?String(b.nextAction).slice(0,200):undefined,true);
+      setField('billingStatus',b.billingStatus,
+        ['unknown','demo','trial','current','past_due','paused','closed'].includes(b.billingStatus));
+      setField('agreementStatus',b.agreementStatus,
+        ['unknown','not_required','missing','sent','signed'].includes(b.agreementStatus));
+      if(b.kit!==undefined){
+        const kit={...m.kit};
+        if(b.kit.assetTag!==undefined)kit.assetTag=b.kit.assetTag?String(b.kit.assetTag).slice(0,40):null;
+        if(b.kit.status!==undefined){
+          if(['none','available','assigned','assigned_unverified','in_repair','return_due','returned'].includes(b.kit.status))
+            kit.status=b.kit.status;else rejected.push('kit.status');}
+        setField('kit',kit,true);}
+      for(const k of Object.keys(b))
+        if(!['lifecycle','nextAction','billingStatus','agreementStatus','kit'].includes(k))rejected.push(k);
+      if(rejected.length&&!changes.length)
+        return send(res,400,{error:'tracking fields only (lifecycle/nextAction/billingStatus/agreementStatus/kit)',rejected});
+      for(const c of changes){
+        m.history.push({at:new Date().toISOString(),actor:'founder',field:c.field,from:c.from,to:c.to});
+        audit('admin_merchant_patch',{merchantId:m.id,field:c.field,from:c.from,to:c.to});}
+      if(changes.length)saveMerchants();
+      return send(res,200,{ok:true,merchant:m,changes,rejected,
+        note:'Tracking only — no Stripe/billing/order state touched.'});}
+    return send(res,404,{error:'admin route not found'});
   }
   if(p==='/api/health') return send(res,200,{ok:true,build:BUILD,orders:db.orders.length});
   if(p.startsWith('/img-custom/')){ // owner-uploaded item photos (persistent disk)
