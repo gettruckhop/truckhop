@@ -69,7 +69,7 @@ select{padding:12px;border-radius:12px;font-size:16px;width:100%;border:2px soli
 .addbtn:disabled{opacity:.4}
 .featqty{position:absolute;right:8px;bottom:8px;background:#fff;border-radius:99px;display:flex;align-items:center;gap:8px;padding:4px 10px;box-shadow:0 3px 10px rgba(0,0,0,.3);font-weight:900}
 .featqty button{border:0;background:none;font-size:20px;font-weight:900;cursor:pointer;color:var(--orange);padding:0 2px}
-.cattabs{position:sticky;top:64px;z-index:3;background:var(--cream);display:flex;gap:4px;overflow-x:auto;padding:10px 0;border-bottom:2px solid #eee}
+.cattabs{position:sticky;top:70px;z-index:3;background:var(--cream);display:flex;gap:4px;overflow-x:auto;padding:10px 0;border-bottom:2px solid #eee}
 .cattabs button{border:0;background:none;font-size:16px;font-weight:700;color:#666;padding:8px 12px;cursor:pointer;white-space:nowrap;border-bottom:3px solid transparent}
 .cattabs button.on{color:var(--char);border-bottom-color:var(--orange)}
 .menugrid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
@@ -83,7 +83,7 @@ select{padding:12px;border-radius:12px;font-size:16px;width:100%;border:2px soli
 .bigcard.soldout .photo img{filter:grayscale(.8)}
 .best{display:inline-block;background:#fff3d6;color:#8a6400;border-radius:6px;padding:2px 8px;font-size:12px;font-weight:900;margin-top:6px}
 .menusearch{margin:6px 0 2px}
-section.catsec{scroll-margin-top:130px}
+section.catsec{scroll-margin-top:150px}
 .modalwrap{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:20;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:24px 14px}
 .modal{background:#fff;border-radius:20px;max-width:560px;width:100%;padding:20px;box-shadow:0 12px 40px rgba(0,0,0,.35)}
 .modal h2{margin:0 36px 12px 0}
@@ -92,7 +92,19 @@ section.catsec{scroll-margin-top:130px}
 .inforow a{color:var(--char);font-weight:700}
 .hourslist{flex:1}.hourslist .row.today{font-weight:900;color:var(--orange)}
 .cartbar{position:sticky;bottom:14px;z-index:4;margin-top:16px}
-@media(max-width:720px){.menugrid{grid-template-columns:1fr}.pickupcard{grid-template-columns:1fr}.storehead .heroimg{height:180px}.cattabs{top:60px}}
+.cartbar.hidebar{display:none}
+#checkoutPanel{scroll-margin-top:150px;margin-bottom:28px}
+.cartitems{margin:0 0 14px}
+.cartitems h3{margin:0 0 6px;font-size:19px}
+.cartline{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid #f0e9df}
+.cartline .cinfo{flex:1;min-width:0}
+.cartline .cname{font-weight:800}
+.cartline .cunit{color:#666;font-size:13px}
+.cartline .clinetotal{font-weight:900;min-width:64px;text-align:right}
+.cartline .qty button{width:32px;height:32px}
+.cartremove{border:0;background:none;color:#b02a0d;font-weight:800;cursor:pointer;padding:4px 0;font-size:13px}
+.cartempty{color:#666;padding:8px 0 4px}
+@media(max-width:720px){.menugrid{grid-template-columns:1fr}.pickupcard{grid-template-columns:1fr}.storehead .heroimg{height:180px}.cattabs{top:70px}#checkoutPanel{scroll-margin-top:150px}.panel{padding:16px}}
 
 /* Storefront templates (owner-picked accent theme on customer store page) */
 .storewrap{--accent:var(--orange)}
@@ -400,7 +412,17 @@ function renderTruck(){const tr=current;
    <h2 class="cat">${catName(c)}</h2>
    <div class="menugrid">${list.map(m=>bigCard(tr,m)).join('')}</div></section>`}).join('')
   :`<div class="note">${t().noResults}</div>`}
- <div class="panel" id="checkoutPanel" style="margin-top:22px"><div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
+ <div class="panel" id="checkoutPanel" style="margin-top:22px">
+ <div class="cartitems"><h3>${x('Your cart','Tu carrito')}${items.length?' · '+items.reduce((s,[,n])=>s+n,0):''}</h3>
+ ${items.length?items.map(([n,nq])=>{const m=tr.menu.find(mm=>mm.name===n)||{name:n,price:0};return `
+  <div class="cartline"><div class="cinfo"><div class="cname">${esc(m.label||m.name)}</div>
+   <div class="cunit">${priceText(m)} ${x('each','c/u')}</div>
+   <button class="cartremove" onclick="removeFromCart('${jsq(n)}')">${x('Remove','Quitar')}</button></div>
+  <div class="qty"><button onclick="qty('${jsq(n)}',-1)" aria-label="${x('Decrease quantity','Reducir cantidad')}">−</button><b>${nq}</b><button onclick="qty('${jsq(n)}',1)" aria-label="${x('Increase quantity','Aumentar cantidad')}">+</button></div>
+  <div class="clinetotal">${money((m.price||0)*nq)}</div></div>`}).join('')
+  :`<div class="cartempty">${x('Your cart is empty — add something from the menu above.','Tu carrito está vacío — agrega algo del menú.')}</div>`}
+ </div>
+ <div class="row"><span>${t().sub}</span><b>${money(sub)}</b></div>
  <div class="row"><span>${t().tax}</span><b>${money(sub*.0825)}</b></div>
  <div class="row" style="font-size:19px"><span>${t().total}</span><b>${money(sub*1.0825)}</b></div>
  ${tr.minimumOrder>0?`<div class="note">${x('Minimum order','Pedido mínimo')}: <b>${money(tr.minimumOrder)}</b> ${x('(before tax)','(antes de impuestos)')}</div>`:''}
@@ -415,11 +437,19 @@ function renderTruck(){const tr=current;
  <label>${t().phone}</label><input id="pphone" type="tel" inputmode="tel" autocomplete="tel" placeholder="${t().phonePh}" value="${coPhone.replace(/"/g,'&quot;')}" oninput="coPhone=this.value">
  <label class="optin"><input id="psms" type="checkbox" ${coSms?'checked':''} onchange="coSms=this.checked"><span>${t().smsOpt}</span></label>
  <button class="btn" ${items.length&&!tr.closed&&!tr.paused?'':'disabled'} onclick="checkout()">${tr.paymentMode==='pickup'||payChoice==='pay-at-pickup'?x('Place order — pay at pickup','Ordenar — pagar al recoger'):t().pay} · ${money(sub*1.0825)}</button></div>
- ${items.length?`<div class="cartbar"><button class="btn green" onclick="document.getElementById('checkoutPanel').scrollIntoView({behavior:'smooth'})">${t().viewCart} · ${items.reduce((s,[,n])=>s+n,0)} · ${money(sub*1.0825)}</button></div>`:''}
+ ${items.length?`<div class="cartbar" id="cartBar"><button class="btn green" onclick="document.getElementById('checkoutPanel').scrollIntoView({behavior:'smooth',block:'start'})">${t().viewCart} · ${items.reduce((s,[,n])=>s+n,0)} · ${money(sub*1.0825)}</button></div>`:''}
  `:''}
  </div>${infoModal(tr)}`;
- spyCats();}
+ spyCats();watchCheckout();}
+let checkoutObserver=null;
+function watchCheckout(){if(checkoutObserver)checkoutObserver.disconnect();
+ const panel=document.getElementById('checkoutPanel'),bar=document.getElementById('cartBar');
+ if(!panel||!bar||!('IntersectionObserver' in window))return;
+ checkoutObserver=new IntersectionObserver(es=>{es.forEach(e=>{
+   bar.classList.toggle('hidebar',e.isIntersecting);})},{rootMargin:'-140px 0px -40% 0px'});
+ checkoutObserver.observe(panel);}
 function qty(n,d){cart[n]=Math.max(0,(cart[n]||0)+d);const y=window.scrollY;renderTruck();window.scrollTo(0,y)}
+function removeFromCart(n){cart[n]=0;const y=window.scrollY;renderTruck();window.scrollTo(0,y)}
 let idem=null;
 async function checkout(){const name=$('#pname').value.trim();if(!name)return alert(t().name);
  const phoneRaw=$('#pphone').value.trim(),optIn=$('#psms').checked;
