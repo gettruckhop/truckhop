@@ -288,7 +288,8 @@ function releaseWakeLock(){
 }
 function syncWakeLock(force){if(wakeWanted())requestWakeLock(force);else releaseWakeLock()}
 document.addEventListener('visibilitychange',()=>{
- if(document.visibilityState==='visible'&&wakeWanted())requestWakeLock(true)});
+ if(document.visibilityState==='visible'&&wakeWanted())requestWakeLock(true);
+ if(document.visibilityState==='visible'&&view==='operator'&&opSession)primeAudio(false)});
 const T={en:{tag:'Order ahead. Skip the line.',hero:'Your favorite trucks, ready when you are.',herop:'Order and pay ahead, walk up to the window, grab your food. No line, no texting orders back and forth.',open:'Ordering open',soon:'Coming soon',paused:'Paused',order:'Order ahead',checkout:'Checkout',name:'Pickup name',pay:'Pay (sandbox test card 4242)',total:'Total',sub:'Subtotal',tax:'Tax (8.25%)',ready:'Your order is READY for pickup!',preparing:'The truck is preparing your order…',new:'Order received — auto-accepted',picked:'Picked up. Enjoy!',code:'Show this code at the window',queue:'Operator queue',pause:'Pause orders',resume:'Resume orders',advance:{new:'Start preparing',preparing:'Mark ready',ready:'Picked up'},check:'Check order status',enterCode:'Enter pickup code',sandbox:'Sandbox checkout: test card 4242 only. No real charge.',fee:'TruckHop takes 0% of sales on subscription; prepaid orders carry a 1% platform fee.',myOrder:'My order',viewStatus:'View status',steps:['Received','Preparing','Ready','Picked up'],pickupBy:'Pickup window',backTrucks:'← Back to trucks',doneOrder:'Done — clear my order',statusFor:'Order status',phone:'Mobile number (optional)',phonePh:'(214) 555-0123',smsOpt:'Text me order updates (confirmed, preparing, ready). Msg & data rates may apply. Reply STOP to end.',smsNeedOpt:'Check the text-updates box, or clear the mobile number.',smsBad:'Enter a valid US mobile number, or leave it blank.',smsTo:'Texts to',closed:'Closed for orders',closedMsg:'This truck is closed for orders right now. Check back soon!',soldOut:'Sold out',opSignin:'Operator sign in',opPin:'PIN',opTruck:'Your truck',opGo:'Sign in',signOut:'Sign out',demoMode:'DEMO MODE — test orders only, no real charges',accepting:'Accepting orders',closeIntake:'Close intake (stop new orders)',reopen:'Reopen intake',enableSound:'Enable sound alerts',mute:'Mute',unmute:'Unmute',menuSoldOut:'Menu — tap to mark sold out / available',available:'Available',role:{owner:'Owner',crew:'Crew'},wrongPin:'Wrong PIN — try again.',newOrderAlert:'New order!',photosNote:'Photos illustrative — actual presentation may vary.',featured:'Featured Items',seeMore:'See more',pickupAt:'Pick up this order at:',opens:'Opens',closedNow:'Closed',orderLater:'Order now, get it later',searchMenu:'Search the menu',hours:'Hours',closedDay:'Closed',call:'Call',directions:'Directions',close:'Close',reviews:'reviews',prepMin:'min prep',noResults:'No items match your search.',viewCart:'View cart',fullMenu:'Full Menu',kitchen:'Kitchen',dashboard:'Dashboard',menuTab:'Menu',settings:'Settings',needsAction:'Needs Action',preparingTab:'Preparing',readyTab:'Ready',doneToday:'Done today',recall:'Recall to Ready',noTickets:'No tickets here. New orders appear instantly — no refresh needed.',soldOutPanel:'Sold-out items',todaySales:'Sales today',todayOrders:'Orders today',avgTicket:'Avg ticket',last7:'Last 7 days',topItems:'Top items (all time)',recentOrders:'Recent orders',refresh:'Refresh',soldQty:'sold',editPrice:'Save price',priceNote:'Price edits apply to the customer menu and new orders immediately. Demo data.',template:'Storefront template',templateNote:'Pick a look for your customer store page. Applies instantly.',tpl:{classic:['Classic','Warm orange, photo cards — the DoorDash-style standard.'],bold:['Bold','Dark hero, red accent, big uppercase name. Street-food energy.'],minimal:['Minimal','Clean white + green, smaller hero. Fast and simple.']},current:'Current',truckInfo:'Truck info',payment:'Payments',paymentNote:'Sandbox payments — test card only, no real charges yet. Stripe Connect onboarding before live pilot.',sms:'Order texts',smsNote:'SMS simulated until Twilio A2P registration is approved. Opt-in already collected at checkout.',statusName:{new:'New',preparing:'Preparing',ready:'Ready',picked_up:'Picked up'},cats:{'Most Ordered':'Most Ordered','Boxes':'Boxes','Trays':'Trays','By The Pound':'By The Pound','Extras':'Extras','Mains':'Mains','Sides':'Sides','Drinks':'Drinks','Tacos':'Tacos','Antojitos':'Antojitos','Wings':'Wings','Tenders':'Tenders','Catfish':'Catfish','Cornbread Bowl':'Cornbread Bowl','Catering':'Catering','Quesabirria':'Quesabirria','Quesadillas, Burritos & Tortas':'Quesadillas, Burritos & Tortas','Sides & Drinks':'Sides & Drinks','Done to Order':'Done to Order','Plates & Platters':'Plates & Platters','Meats':'Meats','Sandwiches & Potatoes':'Sandwiches & Potatoes','Desserts & Drinks':'Desserts & Drinks'},days:['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday']},
 es:{tag:'Pide por adelantado. Sin fila.',hero:'Tus trucks favoritos, listos cuando tú llegues.',herop:'Pide y paga por adelantado, llega a la ventana y recoge tu comida. Sin fila, sin mensajes de ida y vuelta.',open:'Pedidos abiertos',soon:'Muy pronto',paused:'Pausado',order:'Pedir por adelantado',checkout:'Pagar',name:'Nombre para recoger',pay:'Pagar (tarjeta de prueba 4242)',total:'Total',sub:'Subtotal',tax:'Impuesto (8.25%)',ready:'¡Tu pedido está LISTO para recoger!',preparing:'El truck está preparando tu pedido…',new:'Pedido recibido — aceptado automáticamente',picked:'Recogido. ¡Buen provecho!',code:'Muestra este código en la ventana',queue:'Cola del operador',pause:'Pausar pedidos',resume:'Reanudar pedidos',advance:{new:'Empezar a preparar',preparing:'Marcar listo',ready:'Recogido'},check:'Ver estado del pedido',enterCode:'Código de recogida',sandbox:'Pago sandbox: solo tarjeta de prueba 4242. Sin cargo real.',fee:'TruckHop cobra 0% de ventas en suscripción; pedidos prepagados tienen 1% de tarifa.',myOrder:'Mi pedido',viewStatus:'Ver estado',steps:['Recibido','Preparando','Listo','Recogido'],pickupBy:'Ventana de recogida',backTrucks:'← Volver a los trucks',doneOrder:'Listo — borrar mi pedido',statusFor:'Estado del pedido',phone:'Número móvil (opcional)',phonePh:'(214) 555-0123',smsOpt:'Envíame mensajes con el estado de mi pedido (confirmado, preparando, listo). Pueden aplicar tarifas. Responde STOP para cancelar.',smsNeedOpt:'Marca la casilla de mensajes o borra el número móvil.',smsBad:'Ingresa un número móvil válido de EE. UU. o déjalo en blanco.',smsTo:'Mensajes a',closed:'Cerrado para pedidos',closedMsg:'Este truck está cerrado para pedidos ahora. ¡Vuelve pronto!',soldOut:'Agotado',opSignin:'Iniciar sesión como operador',opPin:'PIN',opTruck:'Tu truck',opGo:'Iniciar sesión',signOut:'Cerrar sesión',demoMode:'MODO DEMO — pedidos de prueba, sin cargos reales',accepting:'Aceptando pedidos',closeIntake:'Cerrar pedidos (detener nuevos)',reopen:'Reabrir pedidos',enableSound:'Activar alertas de sonido',mute:'Silenciar',unmute:'Activar sonido',menuSoldOut:'Menú — toca para marcar agotado / disponible',available:'Disponible',role:{owner:'Dueño',crew:'Equipo'},wrongPin:'PIN incorrecto — inténtalo de nuevo.',newOrderAlert:'¡Pedido nuevo!',photosNote:'Fotos ilustrativas — la presentación real puede variar.',featured:'Artículos destacados',seeMore:'Ver más',pickupAt:'Recoge tu pedido en:',opens:'Abre',closedNow:'Cerrado',orderLater:'Pide ahora, recógelo después',searchMenu:'Buscar en el menú',hours:'Horario',closedDay:'Cerrado',call:'Llamar',directions:'Cómo llegar',close:'Cerrar',reviews:'reseñas',prepMin:'min de preparación',noResults:'Ningún artículo coincide con tu búsqueda.',viewCart:'Ver carrito',fullMenu:'Menú completo',kitchen:'Cocina',dashboard:'Panel',menuTab:'Menú',settings:'Ajustes',needsAction:'Acción necesaria',preparingTab:'Preparando',readyTab:'Listos',doneToday:'Completados hoy',recall:'Devolver a Listo',noTickets:'No hay pedidos aquí. Los nuevos aparecen al instante, sin recargar.',soldOutPanel:'Artículos agotados',todaySales:'Ventas de hoy',todayOrders:'Pedidos de hoy',avgTicket:'Ticket promedio',last7:'Últimos 7 días',topItems:'Más vendidos (total)',recentOrders:'Pedidos recientes',refresh:'Actualizar',soldQty:'vendidos',editPrice:'Guardar precio',priceNote:'Los precios se aplican al menú del cliente y a pedidos nuevos de inmediato. Datos demo.',template:'Plantilla de tienda',templateNote:'Elige el estilo de tu página para clientes. Se aplica al instante.',tpl:{classic:['Clásica','Naranja cálido, tarjetas con foto — el estándar estilo DoorDash.'],bold:['Audaz','Portada oscura, acento rojo, nombre grande en mayúsculas. Energía callejera.'],minimal:['Minimalista','Blanco limpio + verde, portada pequeña. Rápida y simple.']},current:'Actual',truckInfo:'Datos del truck',payment:'Pagos',paymentNote:'Pagos sandbox — solo tarjeta de prueba, sin cargos reales. Stripe Connect antes del piloto real.',sms:'Mensajes de pedido',smsNote:'SMS simulados hasta aprobar el registro A2P de Twilio. El cliente ya acepta al pagar.',statusName:{new:'Nuevo',preparing:'Preparando',ready:'Listo',picked_up:'Recogido'},cats:{'Most Ordered':'Más pedidos','Boxes':'Cajas','Trays':'Charolas','By The Pound':'Por libra','Extras':'Extras','Mains':'Platos','Sides':'Acompañamientos','Drinks':'Bebidas','Tacos':'Tacos','Antojitos':'Antojitos','Wings':'Alitas','Tenders':'Tiras de pollo','Catfish':'Bagre','Cornbread Bowl':'Bowl de pan de maíz','Catering':'Banquetes','Quesabirria':'Quesabirria','Quesadillas, Burritos & Tortas':'Quesadillas, Burritos y Tortas','Sides & Drinks':'Acompañamientos y Bebidas','Done to Order':'Hecho al momento','Plates & Platters':'Platos y charolas','Meats':'Carnes','Sandwiches & Potatoes':'Sándwiches y papas','Desserts & Drinks':'Postres y bebidas'},days:['Domingo','Lunes','Martes','Miércoles','Jueves','Viernes','Sábado']}};
 const t=()=>T[lang], $=s=>document.querySelector(s), money=n=>'$'+n.toFixed(2);
@@ -313,9 +314,21 @@ function statusLabel(o){return {new:t().new,preparing:t().preparing,ready:t().re
 function renderMyOrderBar(){const bar=$('#myOrderBar');
  if(view!=='customer'||!lastOrder||lastOrder.status==='picked_up'||showingStatus){bar.innerHTML='';return}
  bar.innerHTML=`<button class="myorder ${lastOrder.status==='ready'?'ready':''}" onclick="showMyOrder()"><span>🧾 ${t().myOrder} ${lastOrder.code} · ${lastOrder.truckName} — ${statusLabel(lastOrder)}</span><span>${t().viewStatus} ›</span></button>`}
-function badge(tr){return tr.live?(tr.closed?`<span class="badge paused">${t().closed}</span>`:tr.paused?`<span class="badge paused">${t().paused}</span>`:`<span class="badge open">● ${t().open}</span>`):`<span class="badge soon">${t().soon}</span>`}
+// Single coherent status everywhere (customer card/store + operator):
+// closed intake > paused > outside hours (order ahead) > ordering open.
+function truckStatus(tr,operator){
+ if(!tr.live)return{key:'soon',cls:'soon',label:t().soon};
+ if(tr.closed)return{key:'closed',cls:'paused',label:t().closedNow};
+ if(tr.paused)return{key:'paused',cls:'paused',label:t().paused};
+ const hs=hoursStatus(tr);
+ if(hs&&!hs.openNow)return{key:'ahead',cls:'soon',
+   label:t().order+(hs.opensLabel?' · '+hs.opensLabel:'')};
+ return{key:'open',cls:'open',label:operator?t().accepting:t().open};
+}
+function badge(tr){const st=truckStatus(tr);
+ return `<span class="badge ${st.cls}">${st.key==='open'?'● ':''}${st.label}</span>`}
 function render(){
- syncWakeLock(false);
+ syncWakeLock(false);syncDingRepeat();
  document.body.classList.toggle('opmode',view==='operator'&&!!opSession);
  $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
  $('#custBtn').className='pill'+(view==='customer'?' on':'');$('#opBtn').className='pill'+(view==='operator'?' on':'');
@@ -349,8 +362,9 @@ function hoursStatus(tr){
  if(today&&mins>=today[0]*60&&mins<today[1]*60)
    return{openNow:true,label:(lang==='es'?'Abierto hasta las ':'Open until ')+fmtHour(today[1])};
  for(let i=0;i<7;i++){const dd=(d+i)%7,h=tr.hoursByDay[dd];
-   if(h&&(i>0||mins<h[0]*60))
-     return{openNow:false,label:t().closedNow+' · '+t().opens+' '+(i===0?'':t().days[dd].slice(0,3)+' ')+fmtHour(h[0])};}
+   if(h&&(i>0||mins<h[0]*60)){
+     const opensLabel=t().opens+' '+(i===0?'':t().days[dd].slice(0,3)+' ')+fmtHour(h[0]);
+     return{openNow:false,opensLabel,label:t().closedNow+' · '+opensLabel};}}
  return{openNow:false,label:t().closedNow};
 }
 function addControl(m,so,cls){
@@ -416,7 +430,6 @@ function renderTruck(){const tr=current;
  const featured=tr.menu.filter(m=>m.featured);
  const items=Object.entries(cart).filter(([,n])=>n>0);
  const sub=items.reduce((s,[n,nq])=>s+(tr.menu.find(m=>m.name===n).price||0)*nq,0);
- const hs=hoursStatus(tr);
  const anyResults=cats.some(c=>sectionItems(c).length);
  $('#app').innerHTML=`<div class="wrap storewrap theme-${tr.template||'classic'}"><button class="back" onclick="current=null;render()">${t().backTrucks}</button>
  <div class="storehead">${tr.img?`<img class="heroimg" src="${tr.img}" alt="${esc(tr.name)}">`:''}
@@ -424,7 +437,7 @@ function renderTruck(){const tr=current;
  <div class="storetitle"><h1>${esc(tr.name)}</h1>
   <button class="seemore" onclick="infoOpen=true;renderTruck()">${t().seeMore}</button></div>
  <div class="meta" style="font-size:15px">${tr.reviews?`⭐ <b>${tr.rating}</b> (${tr.reviews} ${t().reviews}) · `:''}${esc(tr.cuisine)} · ⏱ ~${tr.prep} ${t().prepMin}</div>
- <div style="margin:8px 0">${badge(tr)} ${hs?`<span class="meta" style="font-size:14px"><b style="color:${hs.openNow?'#177245':'#b02a0d'}">${hs.label}</b>${hs.openNow?'':' · '+t().orderLater}</span>`:''}</div>
+ <div style="margin:8px 0">${badge(tr)}</div>
  <p style="margin:6px 0">${esc(tr.desc)}</p>
  ${tr.live?`<div class="pickupcard"><div>
    <div class="meta">${t().pickupAt}</div>
@@ -564,9 +577,9 @@ function kitchenHtml(tr,mine){
  return `<div class="kdscontrols">
    <button class="btn ${tr.paused?'green':''}" onclick="pause()">${tr.paused?t().resume:t().pause}</button>
    <button class="btn ${tr.closed?'green':'dark'}" onclick="intake(${tr.closed?'false':'true'})">${tr.closed?t().reopen:t().closeIntake}</button>
-   ${soundReady
-     ?`<button class="btn ghost" onclick="toggleMute()">${muted?'🔇 '+t().unmute:'🔊 '+t().mute}</button>`
-     :`<button class="btn ghost" onclick="enableSound()">🔔 ${t().enableSound}</button>`}
+   ${soundRunning()
+     ?`<button class="btn ghost" onclick="toggleMute()">${muted?'🔇 '+x('Sound off','Sonido apagado')+' · '+t().unmute:'🔊 '+x('Sound on','Sonido encendido')+' · '+t().mute}</button>`
+     :`<button class="btn" onclick="enableSound()">🔔 ${t().enableSound}</button>`}
    <button class="btn ghost" onclick="soldPanelOpen=!soldPanelOpen;render()">${t().soldOutPanel} (${(tr.soldOut||[]).length})</button>
   </div>
   ${soldPanelOpen?`<div class="soldpanel"><b>${t().menuSoldOut}</b>
@@ -795,7 +808,7 @@ function settingsHtml(tr){
   ordering:x('Ordering rules','Reglas de pedidos'),payments:x('Payments (Stripe)','Pagos (Stripe)'),
   team:x('Team PINs','PINs del equipo'),notifications:x('Notifications','Notificaciones'),
   template:x('Template','Plantilla')};
- const status=tr.closed?t().closed:tr.paused?t().paused:t().accepting;
+ const status=truckStatus(tr,true).label;
  // Live fee example on a $33.00 order (Crab And Shrimp Box)
  const exSub=33,exTax=+(exSub*.0825).toFixed(2),exTotal=+(exSub+exTax).toFixed(2);
  const exStripe=+(exTotal*.029+.30).toFixed(2),exHop=+(exTotal*.01).toFixed(2);
@@ -937,7 +950,7 @@ function renderOp(){
  const isOwner=opSession.role==='owner';
  if(!isOwner)opTab='kitchen';
  const mine=orders.filter(o=>o.truckId===opSession.truckId);
- const status=tr.closed?t().closed:tr.paused?t().paused:t().accepting;
+ const st=truckStatus(tr,true),status=st.label;
  const tabs=isOwner?[['kitchen','🍳 '+t().kitchen],['dashboard','📊 '+t().dashboard],
    ['menu','🧾 '+t().menuTab],['settings','⚙️ '+t().settings]]
   :[['kitchen','🍳 '+t().kitchen]];
@@ -949,7 +962,8 @@ function renderOp(){
  <div class="demobar">${t().demoMode}</div>
  <div class="kdstop">
   <h1>${tr.emoji||''} ${esc(opSession.truckName)}</h1>
-  <span class="badge ${tr.closed||tr.paused?'paused':'open'}">● ${status}</span>
+  <span class="badge ${st.cls}">${st.key==='open'?'● ':''}${status}</span>
+  <span id="soundIndicator" class="${soundClass()}">${soundText()}</span>
   <span class="badge soon">${t().role[opSession.role]||opSession.role}</span>
   <span id="wakeIndicator" class="${wakeClass()}">${wakeText()}</span>
   <span style="flex:1"></span>
@@ -960,6 +974,7 @@ function renderOp(){
  </div></div>`;
 }
 async function opSignin(){
+ primeAudio(false); // inside tap gesture: unlock audio now
  const truckId=$('#opTruckSel').value,pin=$('#opPinIn').value.trim();
  const r=await fetch('/api/operator/signin',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({truckId,pin})});
@@ -969,6 +984,7 @@ async function opSignin(){
  syncWakeLock(true);connectEvents();load();
 }
 async function opSignout(){
+ if(dingTimer){clearInterval(dingTimer);dingTimer=null}
  releaseWakeLock();
  await fetch('/api/operator/signout',{method:'POST',headers:authH()});
  opSession=null;opToken=null;localStorage.removeItem('th_op_token');orders=[];opStats=null;opConfig=null;cfgPayMode=null;opTab='kitchen';connectEvents();render();
@@ -997,23 +1013,63 @@ async function pause(){const tr=trucks.find(x=>x.id===opSession.truckId);
  await opPost('/api/pause',{truckId:opSession.truckId,paused:!tr.paused});load()}
 async function intake(closed){await opPost('/api/operator/intake',{closed});load()}
 async function toggleSoldOut(item,soldOut){await opPost('/api/operator/soldout',{item,soldOut});load()}
-function enableSound(){ // browsers require one tap before audio can play
- try{audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
-  audioCtx.resume();soundReady=true;beep();}catch(e){}
- render();
+// Sound: iOS/Chrome suspend AudioContext on lock/background/refresh and
+// tones scheduled while suspended are silently dropped (flash worked, no
+// ding). So: prime/resume on ANY operator tap, check state before beeping,
+// show Sound on/off, repeat while a Needs Action ticket is unacknowledged.
+function soundRunning(){return !!audioCtx&&audioCtx.state==='running'}
+function soundText(){return (!muted&&soundRunning())
+ ?'🔊 '+x('Sound on','Sonido encendido'):'🔇 '+x('Sound off','Sonido apagado')}
+function soundClass(){return 'badge '+((!muted&&soundRunning())?'open':'paused')}
+function updateSoundIndicator(){const el=document.getElementById('soundIndicator');
+ if(el){el.className=soundClass();el.textContent=soundText()}}
+async function primeAudio(testDing){
+ try{
+  audioCtx=audioCtx||new (window.AudioContext||window.webkitAudioContext)();
+  audioCtx.onstatechange=()=>{soundReady=soundRunning();updateSoundIndicator()};
+  if(audioCtx.state!=='running')await audioCtx.resume();
+ }catch(e){}
+ soundReady=soundRunning();updateSoundIndicator();
+ if(testDing&&soundReady)beep();
+ return soundReady;
 }
-function toggleMute(){muted=!muted;localStorage.th_muted=muted?'1':'0';render()}
+function enableSound(){ // explicit tap: unmute + prime + audible test ding
+ muted=false;localStorage.th_muted='0';
+ primeAudio(true).then(()=>render());
+}
+function toggleMute(){muted=!muted;localStorage.th_muted=muted?'1':'0';
+ if(!muted)primeAudio(true);syncDingRepeat();render()}
 function beep(){
- if(!soundReady||muted||!audioCtx)return;
- [0,0.22,0.44].forEach(off=>{
-  const o=audioCtx.createOscillator(),g=audioCtx.createGain();
-  o.frequency.value=880;o.type='sine';
-  g.gain.setValueAtTime(0.0001,audioCtx.currentTime+off);
-  g.gain.exponentialRampToValueAtTime(0.35,audioCtx.currentTime+off+0.03);
-  g.gain.exponentialRampToValueAtTime(0.0001,audioCtx.currentTime+off+0.2);
-  o.connect(g).connect(audioCtx.destination);
-  o.start(audioCtx.currentTime+off);o.stop(audioCtx.currentTime+off+0.22);});
+ if(muted)return;
+ if(!audioCtx||audioCtx.state!=='running'){ // suspended: resume, then ding
+   primeAudio(false).then(ok=>{if(ok&&!muted)beep()});return}
+ soundReady=true;
+ [0,0.24,0.48].forEach(off=>{ // loud triple-beep, two-tone
+  [880,1318].forEach(freq=>{
+   const o=audioCtx.createOscillator(),g=audioCtx.createGain();
+   o.frequency.value=freq;o.type='sine';
+   const at=audioCtx.currentTime+off;
+   g.gain.setValueAtTime(0.0001,at);
+   g.gain.exponentialRampToValueAtTime(0.55,at+0.02);
+   g.gain.exponentialRampToValueAtTime(0.0001,at+0.21);
+   o.connect(g).connect(audioCtx.destination);
+   o.start(at);o.stop(at+0.23);});});
 }
+// Repeat ding every 15s while Needs Action tickets wait (until Start
+// preparing clears them, or mute). Idempotent; called on every render.
+let dingTimer=null;
+function syncDingRepeat(){
+ const waiting=!!opSession&&view==='operator'&&!muted&&
+  orders.some(o=>o.truckId===opSession.truckId&&o.status==='new');
+ if(waiting&&!dingTimer)dingTimer=setInterval(()=>{if(!muted)beep()},15000);
+ if(!waiting&&dingTimer){clearInterval(dingTimer);dingTimer=null}
+}
+// Any operator tap (sign-in, tabs, bump…) is a user gesture: use it to
+// create/resume the context so the next order can actually ding.
+document.addEventListener('pointerdown',()=>{
+ if(view==='operator')primeAudio(false)},true);
+document.addEventListener('keydown',()=>{
+ if(view==='operator')primeAudio(false)},true);
 function arrivalAlert(o){
  beep();
  document.body.classList.remove('flash');void document.body.offsetWidth;
