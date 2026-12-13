@@ -236,12 +236,18 @@ body.opmode footer{color:#666}
 <div class="sp"></div>
 <button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
 <button class="pill" id="custBtn" onclick="setView('customer')">Customer</button>
-<button class="pill" id="opBtn" onclick="setView('operator')">Operator</button></header>
+<button class="pill" id="opBtn" onclick="setView('operator')">Operator</button>
+<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button></header>
 <div id="myOrderBar"></div><div id="app"></div>
 <footer>TruckHop · gettruckhop.com · Build v4 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
 <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
 <script>
 let lang=localStorage.th_lang||'en', view=new URLSearchParams(location.search).get('view')||'customer';
+const pathSlug=location.pathname.replace(/^\/|\/$/g,'');
+if(pathSlug==='admin')view='admin';
+const srcParam=new URLSearchParams(location.search).get('src');
+if(srcParam&&/^[a-z0-9][a-z0-9-_]{0,39}$/i.test(srcParam))sessionStorage.th_src=srcParam.toLowerCase();
+const orderSource=()=>sessionStorage.th_src||'direct';
 let trucks=[],cart={},current=null,lastOrder=null,showingStatus=false,opTruck='crab-trap',orders=[];
 let coName='',coPhone='',coSms=false,menuQuery='',infoOpen=false,activeCat=null;
 let opSession=null,opToken=localStorage.th_op_token||null;
@@ -306,6 +312,9 @@ async function load(){trucks=(await(await fetch('/api/trucks')).json()).trucks;
  const saved=localStorage.th_order_code;
  if(saved&&!lastOrder){try{const r=await fetch('/api/status/'+encodeURIComponent(saved));
   if(r.ok)lastOrder=(await r.json()).order;else localStorage.removeItem('th_order_code');}catch(e){}}
+ if(view==='customer'&&pathSlug&&pathSlug!=='admin'&&!current){
+   const tr=trucks.find(x=>x.id===pathSlug&&x.live);
+   if(tr){current=tr;if(tr.defaultLang)lang=tr.defaultLang;}}
  render()}
 function saveOrder(o){lastOrder=o;if(o&&o.code)localStorage.th_order_code=o.code}
 function clearOrder(){lastOrder=null;showingStatus=false;localStorage.removeItem('th_order_code');current=null;render()}
@@ -331,8 +340,9 @@ function render(){
  syncWakeLock(false);syncDingRepeat();
  document.body.classList.toggle('opmode',view==='operator'&&!!opSession);
  $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
- $('#custBtn').className='pill'+(view==='customer'?' on':'');$('#opBtn').className='pill'+(view==='operator'?' on':'');
+ $('#custBtn').className='pill'+(view==='customer'?' on':'');$('#opBtn').className='pill'+(view==='operator'?' on':'');const ab=$('#admBtn');if(ab)ab.className='pill'+(view==='admin'?' on':'');
  renderMyOrderBar();
+ if(view==='admin')return renderAdmin();
  if(view==='operator')return renderOp();
  if(showingStatus&&lastOrder)return renderStatus(lastOrder);
  if(current)return renderTruck();
@@ -508,7 +518,7 @@ async function checkout(){const name=$('#pname').value.trim();if(!name)return al
  idem=idem||crypto.randomUUID();
  const r=await fetch('/api/orders',{method:'POST',headers:{'Content-Type':'application/json'},
   body:JSON.stringify({truckId:current.id,name,payMode:(current.paymentMode==='pickup'||payChoice==='pay-at-pickup')?'pay-at-pickup':'sandbox-card',idempotencyKey:idem,phone:phoneRaw||null,smsOptIn:optIn,lang,
-   items:Object.entries(cart).filter(([,q])=>q>0).map(([name,qty])=>({name,qty}))})});
+   items:Object.entries(cart).filter(([,q])=>q>0).map(([name,qty])=>({name,qty})),source:orderSource()})});
  const d=await r.json();if(!r.ok)return alert(lang==='es'&&d.errorEs?d.errorEs:d.error);
  saveOrder(d.order);showingStatus=true;idem=null;connectEvents();render();}
 function renderStatus(o){const idx=['new','preparing','ready','picked_up'].indexOf(o.status);
@@ -1077,6 +1087,118 @@ function arrivalAlert(o){
  document.title='🔔 '+t().newOrderAlert+' '+o.code+' — TruckHop';
  setTimeout(()=>{document.title='TruckHop — Order ahead. Skip the line.'},8000);
 }
+// ---- Founder Admin v1 UI (?view=admin) — overview + roster, synthetic records ----
+let founderToken=localStorage.th_founder_token||null,adminData=null,adminStage='all',adminDetail=null,adminErr='';
+const fAuthH=()=>founderToken?{Authorization:'Bearer '+founderToken}:{};
+async function adminFetch(p,o){const r=await fetch(p,{...(o||{}),headers:{'Content-Type':'application/json',...fAuthH(),...((o||{}).headers||{})}});
+ const d=await r.json().catch(()=>({}));return{r,d}}
+async function loadAdmin(){
+ if(!founderToken){adminData=null;render();return}
+ const ov=await adminFetch('/api/admin/overview');
+ if(!ov.r.ok){founderToken=null;localStorage.removeItem('th_founder_token');adminErr=ov.d.error||'Sign in again';render();return}
+ const ms=await adminFetch('/api/admin/merchants'+(adminStage!=='all'?'?stage='+adminStage:''));
+ adminData={overview:ov.d,merchants:ms.d.merchants||[]};render();}
+async function founderSignin(){
+ const pw=$('#founderPw').value;
+ const r=await fetch('/api/admin/signin',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({password:pw})});
+ const d=await r.json().catch(()=>({}));
+ if(!r.ok){adminErr=d.error||'Wrong password';render();return}
+ founderToken=d.token;localStorage.th_founder_token=d.token;adminErr='';loadAdmin();}
+async function founderSignout(){await adminFetch('/api/admin/signout',{method:'POST'});
+ founderToken=null;localStorage.removeItem('th_founder_token');adminData=null;adminDetail=null;render();}
+function adminStageFilter(s){adminStage=s;adminDetail=null;loadAdmin()}
+async function adminOpen(id){const{r,d}=await adminFetch('/api/admin/merchants/'+id);
+ if(r.ok){adminDetail=d.merchant;render()}}
+async function adminSave(){
+ const m=adminDetail;if(!m)return;
+ const body={lifecycle:$('#admLifecycle').value,billingStatus:$('#admBilling').value,
+  agreementStatus:$('#admAgreement').value,nextAction:$('#admNext').value,
+  kit:{assetTag:$('#admKitTag').value||null,status:$('#admKitStatus').value}};
+ const{r,d}=await adminFetch('/api/admin/merchants/'+m.id,{method:'PATCH',body:JSON.stringify(body)});
+ if(!r.ok){adminErr=d.error||'Save failed';render();return}
+ adminErr='';adminDetail=d.merchant;loadAdmin();}
+const stageLabel=s=>({prospect:'Prospects',demo:'Demos',pilot:'Pilots',paying:'Paying',
+ past_due:'Past due',paused:'Paused',closed:'Closed'})[s]||s;
+function renderAdmin(){
+ document.body.classList.remove('opmode');
+ if(!founderToken){
+  $('#app').innerHTML=`<div class="wrap"><div class="panel" style="max-width:460px;margin:36px auto">
+   <h2>🔐 Founder Admin</h2><p class="meta">Founder only — separate from operator PINs.
+   Merchant overview + roster (synthetic/manual records, no live billing).</p>
+   ${adminErr?`<p style="color:#c0392b"><b>${esc(adminErr)}</b></p>`:''}
+   <label>Founder password</label>
+   <input id="founderPw" type="password" autocomplete="current-password"
+     onkeydown="if(event.key==='Enter')founderSignin()">
+   <button class="btn" onclick="founderSignin()">Sign in</button>
+   <p class="meta">MFA (TOTP) pending — password + audit for v1 test slice.</p></div></div>`;return}
+ if(!adminData){$('#app').innerHTML='<div class="wrap"><p>Loading admin…</p></div>';loadAdmin();return}
+ const o=adminData.overview,rv=o.revenue;
+ const card=(label,val,stage,sub)=>`<button class="card" style="text-align:left;cursor:pointer"
+   onclick="adminStageFilter('${stage}')"><div class="b"><div class="cuisine">${label}</div>
+   <h3 style="font-size:30px">${val}</h3><div class="meta">${sub||''}</div></div></button>`;
+ const alertList=(title,items,fmt)=>items.length?`<div class="panel"><h3>${title} (${items.length})</h3>
+   ${items.map(i=>`<div class="row"><span>${esc(i.name)}</span><span>${esc(fmt(i))}</span></div>`).join('')}</div>`:'';
+ const sel=(id,val,opts)=>`<select id="${id}">${opts.map(op=>
+   `<option value="${op}" ${op===val?'selected':''}>${op}</option>`).join('')}</select>`;
+ const detail=adminDetail?`<div class="panel"><h3>${esc(adminDetail.name)}
+   <span class="badge soon">synthetic</span></h3>
+   <div class="meta">Owner: ${esc(adminDetail.owner)} · Storefronts: ${esc((adminDetail.storefronts||[]).join(', ')||'Unknown')}
+   · Plan: ${esc(adminDetail.plan?.name||'Unknown')}${adminDetail.plan?.verified?' · '+money(adminDetail.plan.priceMonthly||0)+'/'+esc(adminDetail.plan.interval):' · Unverified'}
+   · Agreement: ${esc(adminDetail.agreementStatus)}${adminDetail.agreementDocRef?' · doc ref restricted':''}
+   · Kit: ${esc(adminDetail.kit?.assetTag||'none')} (${esc(adminDetail.kit?.status||'none')})
+   ${adminDetail.kit?.deposit?'· deposit '+money(adminDetail.kit.deposit.amount)+' refundable ('+esc(adminDetail.kit.deposit.status)+')':''}
+   · Cash collected: ${money(adminDetail.cashCollected?.amount||0)}${adminDetail.cashCollected?.verified?' verified':' Unverified'}</div>
+   <label>Lifecycle</label>${sel('admLifecycle',adminDetail.lifecycle,['prospect','demo','pilot','paying','past_due','paused','closed'])}
+   <label>Billing status (tracking only)</label>${sel('admBilling',adminDetail.billingStatus,['unknown','demo','trial','current','past_due','paused','closed'])}
+   <label>Agreement status</label>${sel('admAgreement',adminDetail.agreementStatus,['unknown','not_required','missing','sent','signed'])}
+   <label>Kit asset tag</label><input id="admKitTag" value="${esc(adminDetail.kit?.assetTag||'')}">
+   <label>Kit status</label>${sel('admKitStatus',adminDetail.kit?.status||'none',['none','available','assigned','assigned_unverified','in_repair','return_due','returned'])}
+   <label>Next action</label><input id="admNext" value="${esc(adminDetail.nextAction||'')}">
+   ${adminErr?`<p style="color:#c0392b"><b>${esc(adminErr)}</b></p>`:''}
+   <button class="btn green" onclick="adminSave()">Save tracking fields</button>
+   <p class="meta">Tracking only — never charges, refunds, PIN resets, or order changes. Every edit is audited.</p>
+   <h4>History</h4>${(adminDetail.history||[]).slice().reverse().map(h=>
+     `<div class="row"><span>${esc((h.at||'').slice(0,10))} · ${esc(h.actor||'')}</span>
+      <span>${esc(h.field?h.field+': '+JSON.stringify(h.from)+' → '+JSON.stringify(h.to):h.note||'')}</span></div>`).join('')}
+  </div>`:'';
+ $('#app').innerHTML=`<div class="wrap">
+  <div class="hero" style="padding:26px 10px"><h1>Founder Admin</h1>
+   <p>Synthetic/manual records · demo excluded from live totals · source: ${esc(rv.source)}
+   · last verified ${esc((rv.lastVerified||'Unknown').slice(0,10))}</p>
+   <button class="btn dark" onclick="founderSignout()">Sign out</button></div>
+  <div class="grid">
+   ${Object.keys(o.counts).map(s=>card(stageLabel(s),o.counts[s],s,'tap to filter roster')).join('')}
+   ${card('Recurring MRR',money(rv.recurringMRR),'paying','verified paying only')}
+   ${card('Cash collected',money(rv.cashCollected),'all','verified manual records')}
+   ${card('Merchant gross sales',money(rv.merchantGrossSales),'all','live orders only, sandbox excluded')}
+   ${card('Refundable deposits held',money(rv.refundableDepositsHeld),'all','not revenue')}
+  </div>
+  <p class="meta">${esc(rv.note)}</p>
+  ${alertList('⚠️ Past due',o.pastDue,i=>i.billingStatus+' · '+i.nextAction)}
+  ${alertList('📄 Missing agreements',o.missingAgreements,i=>i.agreementStatus)}
+  ${alertList('⏳ Trial expirations',o.trialExpirations,i=>i.trialEndsAt)}
+  ${alertList('🔁 Renewals (30d)',o.renewals,i=>i.renewalDate)}
+  ${alertList('🧰 Equipment action',o.equipmentAction,i=>(i.assetTag||'')+' '+i.status)}
+  <div class="panel"><h3>Orders by source — completed only</h3>
+   ${o.ordersBySource.length?o.ordersBySource.map(s=>
+     `<div class="row"><span>?src=${esc(s.source)}</span><span>${s.completedOrders} orders · ${money(s.gross)}</span></div>`).join('')
+     :'<p class="meta">No completed orders yet.</p>'}
+   <p class="meta">${esc(o.ordersBySourceNote)}</p></div>
+  <div class="panel"><h3>Merchant roster ${adminStage!=='all'?'· '+stageLabel(adminStage):''}
+    <button class="btn ghost" onclick="adminStageFilter('all')">All</button></h3>
+   <div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse">
+   <tr><th align="left">Merchant</th><th align="left">Owner</th><th align="left">Storefronts</th>
+   <th align="left">Stage</th><th align="left">Billing</th><th align="left">Agreement</th>
+   <th align="left">Kit</th><th align="left">Next action</th></tr>
+   ${adminData.merchants.map(m=>`<tr style="cursor:pointer" onclick="adminOpen('${m.id}')">
+     <td>${esc(m.name)} ${m.lifecycle==='demo'?'<span class="badge soon">demo excluded</span>':''}</td>
+     <td>${esc(m.owner)}</td><td>${esc((m.storefronts||[]).join(', '))}</td>
+     <td>${esc(m.lifecycle)}</td><td>${esc(m.billingStatus)}</td><td>${esc(m.agreementStatus)}</td>
+     <td>${esc(m.kit?.assetTag||'—')} ${esc(m.kit?.status||'')}</td><td>${esc(m.nextAction||'Unknown')}</td></tr>`).join('')}
+   </table></div><p class="meta">Tap a merchant for detail + tracking edits.</p></div>
+  ${detail}</div>`;
+}
+
 // Live sync across devices/sessions. Server scopes events: operators get only
 // their truck's orders (cookie), guests only their own pickup code.
 let es=null;
