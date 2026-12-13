@@ -427,6 +427,14 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    &&!trucks10.data.trucks.find(t=>t.id==='la-cocina').menu.some(m=>m.name.startsWith('QA Special')));
  const imgGone=await fetch(B+qaItem.img);
  ok('deleted item photo removed (404)',imgGone.status===404);
+ // --- Cart UX (Dec 12, 2026 Darren bug: items invisible at checkout) ---
+ const homeRes=await fetch(B+'/');const homeHtml=await homeRes.text();
+ ok('checkout renders editable cart items (qty +/- + remove)',
+   /cartitems/.test(homeHtml)&&/removeFromCart/.test(homeHtml)&&/Your cart/.test(homeHtml)&&/Tu carrito/.test(homeHtml));
+ ok('checkout scroll offset clears sticky header+tabs',
+   /#checkoutPanel\{scroll-margin-top:150px/.test(homeHtml));
+ ok('view-cart bar hides while checkout visible',
+   /watchCheckout/.test(homeHtml)&&/hidebar/.test(homeHtml)&&/id="cartBar"/.test(homeHtml));
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
