@@ -560,6 +560,19 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    /Founder Admin/.test(homeAdmin)&&/renderAdmin/.test(homeAdmin)
    &&/adminStageFilter/.test(homeAdmin)&&/Save tracking fields/.test(homeAdmin)
    &&/demo excluded/.test(homeAdmin)&&/orderSource/.test(homeAdmin));
+ // --- Mobile overflow guard + responsive header + admin polish ---
+ ok('overflow guard: html,body overflow-x clip + box-sizing',
+   /html,body\{overflow-x:hidden;overflow-x:clip/.test(homeAdmin)&&/\*\{box-sizing:border-box\}/.test(homeAdmin));
+ ok('responsive header: topnav wraps full-width on phone, tagline hidden, pills shrink',
+   /class="topnav"/.test(homeAdmin)&&/@media\(max-width:640px\)/.test(homeAdmin)
+   &&/\.topnav\{flex:1 1 100%/.test(homeAdmin)&&/\.tag\{display:none\}/.test(homeAdmin)
+   &&/\.topnav \.pill\{flex:1/.test(homeAdmin)&&/id="admBtn"/.test(homeAdmin));
+ ok('hero/cards cannot exceed viewport (minmax min(240px,100%))',
+   /minmax\(min\(240px,100%\),1fr\)/.test(homeAdmin)&&/\.wrap,\.hero,\.grid,\.card/.test(homeAdmin));
+ ok('admin polish: admgrid cards, table scrolls in container, responsive form',
+   /\.admgrid\{display:grid/.test(homeAdmin)&&/\.admtablewrap\{overflow-x:auto/.test(homeAdmin)
+   &&/class="admtable"/.test(homeAdmin)&&/\.admform\{display:grid/.test(homeAdmin)
+   &&/admhero/.test(homeAdmin)&&/admcard/.test(homeAdmin));
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
