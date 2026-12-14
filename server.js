@@ -5,7 +5,7 @@
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const trucks=require('./trucks'); const stripe=require('./stripe-sandbox'); const sms=require('./sms');
 const PORT=process.env.PORT||4173, BUILD='v4';
-const DATADIR=path.join(__dirname,'data');
+const DATADIR=process.env.TRUCKHOP_DATADIR||path.join(__dirname,'data');
 const DATA=path.join(DATADIR,'orders.json');
 const STATEF=path.join(DATADIR,'state.json');
 const OPERF=path.join(DATADIR,'operators.json');
@@ -580,8 +580,9 @@ const server=http.createServer(async(req,res)=>{
     if(b.payMode==='sandbox-card'){
       const r=await stripe.sandboxCharge({amountCents,truck,idempotencyKey:b.idempotencyKey,
         description:`TruckHop sandbox order — ${truck.name}`});
-      if(!r.ok) return send(res,502,{error:'sandbox payment failed: '+r.error});
-      payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents};
+      // Fail closed: no order is created/persisted on payment failure.
+      if(!r.ok) return send(res,502,{error:r.error,errorEs:r.errorEs,code:r.code||'payment_failed'});
+      payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents,simulated:!!r.simulated};
     }else if(wantPickup){
       payment={mode:'pay-at-pickup',status:'due-at-pickup'};
     }

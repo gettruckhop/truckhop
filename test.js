@@ -573,6 +573,80 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    /\.admgrid\{display:grid/.test(homeAdmin)&&/\.admtablewrap\{overflow-x:auto/.test(homeAdmin)
    &&/class="admtable"/.test(homeAdmin)&&/\.admform\{display:grid/.test(homeAdmin)
    &&/admhero/.test(homeAdmin)&&/admcard/.test(homeAdmin));
+ // --- Stripe fallback-off proof (Dec 14, 2026): fail closed, no fake paid orders ---
+ {
+  const fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process');
+  const stripeMod=require('./stripe-sandbox');
+  const savedEnv={};for(const k of ['STRIPE_FALLBACK_OFF','REQUIRE_STRIPE_SANDBOX','STRIPE_SECRET_KEY','STRIPE_SANDBOX_HELPER']){savedEnv[k]=process.env[k];delete process.env[k];}
+  const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'th-stripe-'));
+  const mock=(name,body)=>{const p=path.join(tmp,name);fs.writeFileSync(p,body);return p;};
+  const okHelper=mock('ok.py',`import json;print(json.dumps({"id":"pi_mock_ok","livemode":False,"status":"succeeded","latest_charge":"ch_mock"}))`);
+  const liveHelper=mock('live.py',`import json;print(json.dumps({"id":"pi_mock_live","livemode":True,"status":"succeeded"}))`);
+  const actHelper=mock('act.py',`import json;print(json.dumps({"id":"pi_mock_act","livemode":False,"status":"requires_action"}))`);
+  const failHelper=mock('fail.py',`import sys;sys.stderr.write("helper boom");sys.exit(3)`);
+  const truck={name:'Mock Truck',stripeAccount:'acct_mock'};
+  const charge=()=>stripeMod.sandboxCharge({amountCents:1500,truck,idempotencyKey:'testkey123456',description:'proof'});
+  ok('1% fee calc: $15.00->15c, $9.99->10c, $0.49->0c',
+    stripeMod.applicationFeeCents(1500)===15&&stripeMod.applicationFeeCents(999)===10&&stripeMod.applicationFeeCents(49)===0);
+  process.env.STRIPE_SANDBOX_HELPER=okHelper;
+  const sOk=await charge();
+  ok('mock sandbox success: direct charge, fee 15c, not simulated',
+    sOk.ok&&sOk.mode==='direct-charge-sandbox'&&sOk.applicationFeeCents===15&&sOk.simulated===false&&sOk.paymentIntent==='pi_mock_ok');
+  process.env.STRIPE_SANDBOX_HELPER=liveHelper;
+  const sLive=await charge();
+  ok('livemode refused',!sLive.ok&&/REFUSED: livemode/.test(sLive.error));
+  process.env.STRIPE_SANDBOX_HELPER=actHelper;
+  const sAct=await charge();
+  ok('non-succeeded status rejected',!sAct.ok&&/requires_action/.test(sAct.error));
+  process.env.STRIPE_SANDBOX_HELPER=path.join(tmp,'missing.py');
+  process.env.STRIPE_FALLBACK_OFF='1';
+  const sOff=await charge();
+  ok('fallback-off + no helper: fail closed, no simulated PI, clear no-charge error',
+    !sOff.ok&&sOff.code==='stripe_unavailable'&&!sOff.paymentIntent&&/no charge was made/.test(sOff.error)&&!!sOff.errorEs);
+  delete process.env.STRIPE_FALLBACK_OFF;process.env.REQUIRE_STRIPE_SANDBOX='1';
+  const sReq=await charge();
+  ok('REQUIRE_STRIPE_SANDBOX alias also fail closed',!sReq.ok&&sReq.code==='stripe_unavailable');
+  delete process.env.REQUIRE_STRIPE_SANDBOX;
+  const sDemo=await charge();
+  ok('nothing configured + fallback allowed: explicit demo simulation only',
+    sDemo.ok&&sDemo.mode==='demo-sandbox-simulated'&&sDemo.simulated===true);
+  process.env.STRIPE_SANDBOX_HELPER=failHelper;
+  const sBroken=await charge();
+  ok('configured-but-broken helper: fail closed, never silently simulate',
+    !sBroken.ok&&sBroken.code==='stripe_unavailable'&&!sBroken.paymentIntent);
+  process.env.STRIPE_SANDBOX_HELPER=path.join(tmp,'missing.py');
+  process.env.STRIPE_SECRET_KEY='configured-placeholder';
+  const sSecret=await charge();
+  ok('STRIPE_SECRET_KEY set + helper failure: fail closed',!sSecret.ok&&sSecret.code==='stripe_unavailable');
+  delete process.env.STRIPE_SECRET_KEY;
+  // E2E: second server instance, fallback-off, isolated data dir.
+  const childData=fs.mkdtempSync(path.join(os.tmpdir(),'th-data-'));
+  const childEnv={...process.env,PORT:'4174',TRUCKHOP_DATADIR:childData,
+    STRIPE_FALLBACK_OFF:'1',STRIPE_SANDBOX_HELPER:path.join(tmp,'missing.py')};
+  delete childEnv.STRIPE_SECRET_KEY;delete childEnv.REQUIRE_STRIPE_SANDBOX;
+  const child=spawn('node',['server.js'],{cwd:__dirname,env:childEnv,stdio:'ignore'});
+  try{
+    const CB='http://localhost:4174';
+    let up=false;for(let i=0;i<50&&!up;i++){try{up=(await fetch(CB+'/api/trucks')).ok}catch(e){await new Promise(r=>setTimeout(r,200));}}
+    ok('fallback-off child server up',up);
+    const cj=async(p,o)=>{const r=await fetch(CB+p,o);let d={};try{d=await r.json()}catch(e){}return{status:r.status,data:d}};
+    const cpost=(p,body,token)=>cj(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
+    const failOrder=await cpost('/api/orders',{truckId:'la-cocina',name:'Fallback QA',payMode:'sandbox-card',
+      idempotencyKey:'test-fallback-'+Date.now(),items:[{name:'Al Pastor Tacos (3)',qty:1}]});
+    ok('fallback-off checkout: 502, clear error, no order in response',
+      failOrder.status===502&&/no charge was made/.test(failOrder.data.error)&&!failOrder.data.order);
+    const owner=await cpost('/api/operator/signin',{truckId:'la-cocina',pin:'9154'});
+    const queue=await cj('/api/orders?truck=la-cocina',{headers:{Authorization:'Bearer '+owner.data.token}});
+    ok('fallback-off failure created NO order in operator queue',queue.data.orders.length===0);
+    const bothTruck=require('./trucks').find(t=>t.live&&t.paymentMode==='both'&&t.menu.some(m=>typeof m.price==='number'));
+    const item=bothTruck.menu.find(m=>typeof m.price==='number');
+    const pickup=await cpost('/api/orders',{truckId:bothTruck.id,name:'Pickup QA',payMode:'pay-at-pickup',
+      idempotencyKey:'test-pickup-'+Date.now(),items:[{name:item.name,qty:1}]});
+    ok('pay-at-pickup unaffected by Stripe fallback-off',
+      pickup.status===201&&pickup.data.order.payment.status==='due-at-pickup');
+  }finally{child.kill();}
+  for(const k of Object.keys(savedEnv)){if(savedEnv[k]===undefined)delete process.env[k];else process.env[k]=savedEnv[k];}
+ }
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();
