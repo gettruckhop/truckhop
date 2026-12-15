@@ -39,7 +39,7 @@ module.exports=[
 {id:'la-cocina',img:'/img/la-cocina-hero.jpg',name:'La Cocina Rodante',cuisine:'Tacos · Mexican',live:true,emoji:'🌮',color:'#2FA84F',
  desc:'Street tacos, elote, and agua fresca. Tortillas pressed to order.',
  location:'Klyde Warren Park, Dallas, TX',address:'Klyde Warren Park, Dallas, TX',phone:null,
- hours:'11:00 AM – 9:00 PM',prep:12,rating:'New on TruckHop',stripeAccount:'acct_1UlMvyQikquUHqNa',paymentMode:'prepay',
+ hours:'11:00 AM – 9:00 PM',prep:12,rating:'New on TruckHop',stripeAccount:'acct_1Umor6H5vlFBP3gk',paymentMode:'prepay',
  categories:['Most Ordered','Mains','Sides','Drinks'],
  menu:[M('Al Pastor Tacos (3)',11.99,'Pork, pineapple, onion, cilantro','Mains','al-pastor-tacos',{featured:true,most:true,badge:'#1 Best seller'}),
  M('Baja Fish Tacos (2)',12.99,'Crispy fish, cabbage, chipotle crema','Mains','baja-fish-tacos',{featured:true,most:true}),
