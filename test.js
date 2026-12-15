@@ -3,8 +3,8 @@ const B=`http://localhost:${process.env.PORT||4173}`;
 async function j(p,o){const r=await fetch(B+p,o);let data={};try{data=await r.json()}catch(e){}return{status:r.status,data}}
 const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(body)});
 (async()=>{let pass=0,fail=0;const ok=(n,c)=>{console.log((c?'PASS':'FAIL')+' '+n);c?pass++:fail++};
- const trucks=await j('/api/trucks');ok('10 trucks',trucks.data.trucks.length===10);
- ok('7 live, 3 coming soon',trucks.data.trucks.filter(t=>t.live).length===7);
+ const trucks=await j('/api/trucks');ok('11 trucks',trucks.data.trucks.length===11);
+ ok('8 live, 3 coming soon',trucks.data.trucks.filter(t=>t.live).length===8);
  // --- Operator access v1 ---
  const noAuth=await j('/api/orders?truck=la-cocina');
  ok('operator queue requires sign-in (401)',noAuth.status===401);
@@ -534,7 +534,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    patchBilling.status===400&&afterBilling.data.merchant.plan.priceMonthly===39
    &&afterBilling.data.merchant.cashCollected.amount===78);
  // --- Direct store links + source tracking ---
- for(const slug of ['crab-trap','la-cocina','formula-1','chick-n-headz','don-leon','jamaica-mike','53-craft']){
+ for(const slug of ['crab-trap','la-cocina','formula-1','chick-n-headz','don-leon','jamaica-mike','53-craft','dorothys-place']){
    const r=await fetch(B+'/'+slug);const html=await r.text();
    ok('store link /'+slug+' serves app',r.status===200&&/TruckHop/.test(html)&&/pathSlug/.test(html));}
  ok('trucks API exposes slug',trucks.data.trucks.filter(t=>t.live).every(t=>t.slug===t.id));
