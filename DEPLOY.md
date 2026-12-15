@@ -43,11 +43,13 @@ Keep existing MX/TXT (Google Workspace support@gettruckhop.com) untouched.
 2. Stripe Connect live: enable on ElyriaSoft live account, Express onboarding per truck
    (Crab Trap first), direct charges, 1% application fee. Replace sandbox helper with
    server-side Stripe SDK + secret key in host env vars (never in code).
-3. Webhook signature verification (`STRIPE_WEBHOOK_SECRET`) — endpoint stub exists;
-   live order truth must come from verified webhooks + idempotency keys at Stripe level
-   (helper cannot pass Idempotency-Key header; app-level dedupe exists today).
-4. Sales tax: truck is seller; Stripe Tax per connected account decision + CPA sign-off.
-5. Refund-fee ownership policy (Stripe keeps processing fee on refunds — proven Dec 11).
+3. Webhook signature verification — BUILT Dec 15, 2026 (see setup below);
+   remaining step is Darren registering the endpoint + pasting the secret in Render.
+4. Sales tax default APPROVED Dec 15, 2026: truck is seller, tax in order total,
+   truck remits; Stripe Tax optional later + CPA confirms at pilot.
+5. Refund-fee defaults APPROVED Dec 15, 2026: truck-caused failure → truck bears
+   Stripe fee kept on refund; app-caused → TruckHop bears it; prepaid no-show →
+   charge stands, refund at truck discretion. In Terms + operator Settings.
 6. Operator auth v1 built Dec 12, 2026 (per-truck PIN, owner/crew, server-scoped, audit log) — demo-grade; magic-link invite flow + PIN change + rate limiting + backups of data/ before real merchants.
 7. Real truck photos/menus/hours for the 8 Coming-soon trucks as they sign; flip `live:true` in trucks.js.
 
@@ -57,7 +59,7 @@ Keep existing MX/TXT (Google Workspace support@gettruckhop.com) untouched.
 - [x] App creates sandbox PaymentIntent, verifies livemode=false + succeeded before order creation
 - [ ] Crab Trap connected account (needs Darren + Crab Trap onboarding)
 - [x] Render env path Dec 14, 2026: set STRIPE_SECRET_KEY to sandbox restricted rk_test_ key + STRIPE_FALLBACK_OFF=1 in Render Environment (Darren enters key himself; never chat/code). Code refuses live keys, sends Stripe-Account + Idempotency-Key, 225/225 tests. Then sandbox-card order on La Cocina verifies PI succeeded/livemode=false.
-- [ ] Webhook endpoint registered in Stripe dashboard (needs public URL)
+- [ ] Webhook endpoint registered in Stripe dashboard + secret in Render (steps below)
 - [ ] Wallets (Apple/Google Pay) device test
 - [x] Fallback-off proof Dec 14, 2026: `STRIPE_FALLBACK_OFF=1` (alias
   `REQUIRE_STRIPE_SANDBOX=1`) makes checkout fail closed — 502, clear
@@ -74,3 +76,38 @@ Keep existing MX/TXT (Google Workspace support@gettruckhop.com) untouched.
 - Shift controls: sold-out + close-intake persisted in data/state.json; arrival beep/flash in operator UI.
 - Privacy/Terms at /privacy.html and /terms.html (Twilio A2P URLs once deployed).
 - SSE scoped: operators receive only their truck's orders; guests only their pickup code.
+
+## Stripe webhook setup (built Dec 15, 2026 — Darren: one paste-secret step)
+Endpoint: `POST https://gettruckhop.com/api/stripe/webhook`
+Code verifies `Stripe-Signature` (HMAC-SHA256 over `t.rawBody`, 5-min timestamp
+tolerance, timing-safe compare) and fails closed with HTTP 400 when the secret
+is missing, the signature is bad, or the timestamp is stale. Events are
+idempotent by event id (persisted in `state.json`, capped at 1000); duplicates
+ack 200. Verified events update the matching order's payment status/history
+only — they never create orders or change kitchen status. Unknown orders ack
+200. Handled events:
+- `payment_intent.succeeded`
+- `payment_intent.payment_failed`
+- `charge.refunded`
+- `charge.dispute.created`
+
+Darren's steps (sandbox first, repeat for live at pilot green-light):
+1. Stripe Dashboard (sandbox) → Developers → Webhooks → Add endpoint.
+2. URL: `https://gettruckhop.com/api/stripe/webhook`
+3. Select the 4 events above. For Connect direct charges, enable
+   "Listen to events on Connected accounts" if offered.
+4. Copy the endpoint signing secret (`whsec_...`) — never paste it in chat/code.
+5. Render → truckhop → Environment → add `STRIPE_WEBHOOK_SECRET` = that secret.
+   Save / rebuild / deploy.
+6. Stripe Dashboard → endpoint → Send test webhook; expect HTTP 200.
+   A bad/missing secret shows HTTP 400 and `[stripe-webhook] REJECTED` in logs.
+
+## Refund / tax policy defaults (approved Dec 15, 2026)
+- Truck-caused failure (closed, sold out after acceptance, cannot serve):
+  automatic customer refund; truck bears the Stripe processing fee kept.
+- App-caused failure: customer refund; TruckHop bears the kept fee.
+- Prepaid no-show: charge stands; refund at truck discretion.
+- Sales tax: truck is seller, tax included in order total, truck remits.
+  Stripe Tax optional later; CPA confirms at pilot.
+Policy text lives in `public/terms.html` (EN + ES summary) and operator
+Settings → Payments ("Refunds & tax — the defaults", EN/ES).

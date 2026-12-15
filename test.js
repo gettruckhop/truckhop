@@ -680,6 +680,113 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
   }finally{child.kill();}
   for(const k of Object.keys(savedEnv)){if(savedEnv[k]===undefined)delete process.env[k];else process.env[k]=savedEnv[k];}
  }
+ // --- Stripe webhook safety + refund/tax defaults (Dec 15, 2026) ---
+ {
+  const fs=require('fs'),os=require('os'),path=require('path'),crypto=require('crypto'),{spawn}=require('child_process');
+  const wh=require('./stripe-webhook');
+  const SECRET='whsec_test_truckhop';
+  const sign=(raw,secret,ts)=>{const t=ts||Math.floor(Date.now()/1000);
+    const v1=crypto.createHmac('sha256',secret).update(t+'.'+raw).digest('hex');
+    return `t=${t},v1=${v1}`;};
+  ok('webhook verify: valid signature accepted',
+    wh.verifySignature(Buffer.from('{"id":"evt_x"}'),sign('{"id":"evt_x"}',SECRET),SECRET).ok===true);
+  ok('webhook verify: bad signature rejected',
+    wh.verifySignature(Buffer.from('{"id":"evt_x"}'),sign('{"id":"evt_x"}','whsec_wrong'),SECRET).ok===false);
+  ok('webhook verify: missing secret rejected (fail closed)',
+    wh.verifySignature(Buffer.from('{}'),sign('{}',SECRET),'').ok===false);
+  ok('webhook verify: stale timestamp rejected (replay guard)',
+    wh.verifySignature(Buffer.from('{}'),sign('{}',SECRET,Math.floor(Date.now()/1000)-3600),SECRET).ok===false);
+  const boot=async(port,extraEnv)=>{
+    const data=fs.mkdtempSync(path.join(os.tmpdir(),'th-wh-'));
+    const env={...process.env,PORT:String(port),TRUCKHOP_DATADIR:data,PAYMENTS_MODE:'demo',...extraEnv};
+    delete env.STRIPE_SECRET_KEY;delete env.STRIPE_FALLBACK_OFF;
+    if(!('STRIPE_WEBHOOK_SECRET' in extraEnv))delete env.STRIPE_WEBHOOK_SECRET;
+    const child=spawn('node',['server.js'],{cwd:__dirname,env,stdio:'ignore'});
+    const base='http://localhost:'+port;
+    let up=false;for(let i=0;i<50&&!up;i++){try{up=(await fetch(base+'/api/trucks')).ok}catch(e){await new Promise(r=>setTimeout(r,200));}}
+    return{child,base,up};
+  };
+  const postRaw=async(base,raw,headers)=>{const r=await fetch(base+'/api/stripe/webhook',
+    {method:'POST',headers:{'Content-Type':'application/json',...(headers||{})},body:raw});
+    let d={};try{d=await r.json()}catch(e){}return{status:r.status,data:d};};
+  const w=await boot(4175,{STRIPE_WEBHOOK_SECRET:SECRET});
+  try{
+    ok('webhook child server up (secret configured)',w.up);
+    const wj=async(p,o)=>{const r=await fetch(w.base+p,o);let d={};try{d=await r.json()}catch(e){}return{status:r.status,data:d}};
+    const wpost=(p,body)=>wj(p,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const ord=await wpost('/api/orders',{truckId:'la-cocina',name:'Webhook QA',payMode:'sandbox-card',
+      idempotencyKey:'test-wh-'+Date.now(),items:[{name:'Elote',qty:1}]});
+    ok('webhook QA demo order created',ord.status===201);
+    const pi=ord.data.order.payment.paymentIntent,code=ord.data.order.code;
+    const evt=(id,type,object)=>JSON.stringify({id,type,livemode:false,data:{object}});
+    const rawOk=evt('evt_wh_ok','payment_intent.succeeded',{id:pi,latest_charge:'ch_wh_1'});
+    const rOk=await postRaw(w.base,rawOk,{'Stripe-Signature':sign(rawOk,SECRET)});
+    ok('valid signed webhook ack 200 + applied',rOk.status===200&&rOk.data.received===true&&rOk.data.applied===true);
+    const st1=await wj('/api/status/'+code);
+    ok('succeeded webhook: paid-sandbox + charge stored + history entry',
+      st1.data.order.payment.status==='paid-sandbox'&&st1.data.order.payment.charge==='ch_wh_1'
+      &&st1.data.order.history.some(h=>h.stripeEvent==='evt_wh_ok'));
+    const rDup=await postRaw(w.base,rawOk,{'Stripe-Signature':sign(rawOk,SECRET)});
+    const stDup=await wj('/api/status/'+code);
+    ok('duplicate event idempotent ack 200, no double history',
+      rDup.status===200&&rDup.data.duplicate===true
+      &&stDup.data.order.history.filter(h=>h.stripeEvent==='evt_wh_ok').length===1);
+    const rawBad=evt('evt_wh_bad','charge.refunded',{id:'ch_wh_1',payment_intent:pi,amount:648,amount_refunded:648});
+    const rBad=await postRaw(w.base,rawBad,{'Stripe-Signature':sign(rawBad,'whsec_wrong')});
+    const stBad=await wj('/api/status/'+code);
+    ok('bad signature 400 fail closed, order untouched',
+      rBad.status===400&&stBad.data.order.payment.status==='paid-sandbox');
+    const rNoSig=await postRaw(w.base,rawBad,{});
+    ok('missing signature header 400',rNoSig.status===400);
+    const rawUnknown=evt('evt_wh_unknown','payment_intent.succeeded',{id:'pi_does_not_exist'});
+    const healthBefore=(await wj('/api/health')).data.orders;
+    const rUnknown=await postRaw(w.base,rawUnknown,{'Stripe-Signature':sign(rawUnknown,SECRET)});
+    const healthAfter=(await wj('/api/health')).data.orders;
+    ok('unknown order ack 200, no order created',
+      rUnknown.status===200&&rUnknown.data.applied===false&&healthAfter===healthBefore);
+    const rawRefund=evt('evt_wh_refund','charge.refunded',{id:'ch_wh_1',payment_intent:pi,amount:648,amount_refunded:648});
+    const rRefund=await postRaw(w.base,rawRefund,{'Stripe-Signature':sign(rawRefund,SECRET)});
+    const stRefund=await wj('/api/status/'+code);
+    ok('charge.refunded updates payment status + refundedCents',
+      rRefund.status===200&&stRefund.data.order.payment.status==='refunded'
+      &&stRefund.data.order.payment.refundedCents===648
+      &&stRefund.data.order.status==='new');
+    const ord2=await wpost('/api/orders',{truckId:'la-cocina',name:'Dispute QA',payMode:'sandbox-card',
+      idempotencyKey:'test-wh2-'+Date.now(),items:[{name:'Elote',qty:1}]});
+    const pi2=ord2.data.order.payment.paymentIntent;
+    const rawDispute=evt('evt_wh_dispute','charge.dispute.created',
+      {id:'dp_wh_1',charge:'ch_wh_2',payment_intent:pi2,reason:'fraudulent'});
+    await postRaw(w.base,rawDispute,{'Stripe-Signature':sign(rawDispute,SECRET)});
+    const stDispute=await wj('/api/status/'+ord2.data.order.code);
+    ok('charge.dispute.created marks disputed + reason',
+      stDispute.data.order.payment.status==='disputed'&&stDispute.data.order.payment.disputeReason==='fraudulent');
+    const rawFail=evt('evt_wh_fail','payment_intent.payment_failed',
+      {id:pi2,last_payment_error:{message:'card declined'}});
+    await postRaw(w.base,rawFail,{'Stripe-Signature':sign(rawFail,SECRET)});
+    const stFail=await wj('/api/status/'+ord2.data.order.code);
+    ok('payment_failed does not downgrade disputed',stFail.data.order.payment.status==='disputed');
+    const jsonStill=await wpost('/api/orders',{truckId:'la-cocina',name:'JSON QA',payMode:'sandbox-card',
+      idempotencyKey:'test-wh3-'+Date.now(),items:[{name:'Elote',qty:1}]});
+    ok('existing JSON routes unaffected by raw-body webhook',jsonStill.status===201);
+  }finally{w.child.kill();}
+  const wNo=await boot(4176,{});
+  try{
+    const raw=JSON.stringify({id:'evt_wh_nosecret',type:'payment_intent.succeeded',livemode:false,data:{object:{id:'pi_x'}}});
+    const r=await postRaw(wNo.base,raw,{'Stripe-Signature':sign(raw,SECRET)});
+    ok('missing STRIPE_WEBHOOK_SECRET: webhook 400 fail closed',wNo.up&&r.status===400);
+  }finally{wNo.child.kill();}
+  const termsHtml=await (await fetch(B+'/terms.html')).text();
+  ok('terms: refund-fee defaults (truck-caused/app-caused/no-show)',
+    /truck bears the payment-processing fee/.test(termsHtml)
+    &&/TruckHop bears the processing fee/.test(termsHtml)
+    &&/refunds for no-shows are at the truck's discretion/.test(termsHtml));
+  ok('terms: truck is seller, tax in total, truck remits',
+    /Sales tax is included in the order/.test(termsHtml)&&/truck is responsible for remitting/.test(termsHtml));
+  const homeWh=await (await fetch(B+'/')).text();
+  ok('operator Settings: refunds & tax defaults visible EN/ES',
+    /Refunds & tax — the defaults/.test(homeWh)&&/Reembolsos e impuestos/.test(homeWh)
+    &&/truck bears the Stripe fee/.test(homeWh));
+ }
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();

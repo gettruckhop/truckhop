@@ -4,6 +4,7 @@
 // roles, server-enforced truck scoping. Demo-grade; magic-link invite flow later.
 const http=require('http'),fs=require('fs'),path=require('path'),crypto=require('crypto');
 const trucks=require('./trucks'); const stripe=require('./stripe-sandbox'); const sms=require('./sms');
+const stripeWebhook=require('./stripe-webhook');
 const PORT=process.env.PORT||4173, BUILD='v4';
 const DATADIR=process.env.TRUCKHOP_DATADIR||path.join(__dirname,'data');
 const DATA=path.join(DATADIR,'orders.json');
@@ -18,8 +19,9 @@ function save(){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(db,null,1)
 // Shift state: sold-out items + closed intake per truck.
 // Owner state: menu price overrides + storefront template + truck config
 // (profile/schedule/ordering/payments/team/notifications) per truck.
-let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo'};
-try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo',...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo',processedStripeEvents:[]};
+try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo',processedStripeEvents:[],...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+if(!Array.isArray(state.processedStripeEvents))state.processedStripeEvents=[];
 if(['off','demo','sandbox'].includes(process.env.PAYMENTS_MODE))state.paymentsMode=process.env.PAYMENTS_MODE;
 if(!['off','demo','sandbox'].includes(state.paymentsMode))state.paymentsMode='demo';
 state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};state.config=state.config||{};state.customItems=state.customItems||{};
@@ -123,6 +125,14 @@ function broadcastState(truckId){
 }
 function send(res,code,obj,headers){res.writeHead(code,{'Content-Type':'application/json',...(headers||{})});res.end(JSON.stringify(obj))}
 function body(req){return new Promise(r=>{let d='';req.on('data',c=>d+=c);req.on('end',()=>{try{r(JSON.parse(d||'{}'))}catch(e){r({})}})})}
+// Raw bytes for Stripe webhook signature verification (HMAC over exact body).
+// Only the webhook route uses this; JSON routes keep body() unchanged.
+function rawBody(req,limit){return new Promise((resolve,reject)=>{
+  const chunks=[];let n=0;
+  req.on('data',c=>{n+=c.length;if(n>(limit||1024*1024)){reject(new Error('body too large'));req.destroy();}else chunks.push(c)});
+  req.on('end',()=>resolve(Buffer.concat(chunks)));
+  req.on('error',reject);
+})}
 const pubTruck=t=>{const cfg=configOf(t);return{...t,slug:t.id,
   name:cfg.profile.name||t.name,cuisine:cfg.profile.cuisine||t.cuisine,
   phone:cfg.profile.phone||null,address:cfg.schedule.address||cfg.profile.address||t.address,
@@ -590,7 +600,7 @@ const server=http.createServer(async(req,res)=>{
           description:`TruckHop sandbox order — ${truck.name}`});}
         finally{if(prevFallback===undefined)delete process.env.STRIPE_FALLBACK_OFF;else process.env.STRIPE_FALLBACK_OFF=prevFallback;}
         if(!r.ok||r.simulated) return send(res,502,{error:r.error||'Payment could not be completed and no charge was made.',errorEs:r.errorEs,code:r.code||'payment_failed'});
-        payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents,simulated:false};
+        payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,charge:r.charge||null,applicationFeeCents:r.applicationFeeCents,simulated:false};
       }
     }else if(wantPickup){
       payment={mode:'pay-at-pickup',status:'due-at-pickup'};
@@ -629,9 +639,73 @@ const server=http.createServer(async(req,res)=>{
     return send(res,200,{ok:true,paused:db.paused});
   }
   if(p==='/api/stripe/webhook'&&req.method==='POST'){
-    // Production: verify Stripe-Signature with STRIPE_WEBHOOK_SECRET (see DEPLOY.md).
-    // Sandbox: acknowledge; order truth comes from verified PaymentIntent at creation.
-    await body(req);return send(res,200,{received:true,note:'sandbox ack — signature verification required before live'});
+    // Stripe webhook safety (Dec 15, 2026): HMAC signature verification with
+    // STRIPE_WEBHOOK_SECRET, fail closed (400) on missing secret/bad signature/
+    // stale timestamp. Idempotent by event id (persisted, capped). Verified
+    // events update matching order payment status/history ONLY — never create
+    // orders, never change kitchen status. Unknown orders ack 200 so Stripe
+    // stops retrying. Setup steps: DEPLOY.md.
+    let raw;
+    try{raw=await rawBody(req);}catch(e){return send(res,400,{error:'webhook body unreadable'});}
+    const verdict=stripeWebhook.verifySignature(raw,req.headers['stripe-signature'],
+      process.env.STRIPE_WEBHOOK_SECRET);
+    if(!verdict.ok){
+      console.error('[stripe-webhook] REJECTED: '+verdict.error);
+      audit('stripe_webhook_rejected',{reason:verdict.error});
+      return send(res,400,{error:'webhook verification failed'});
+    }
+    let event;try{event=JSON.parse(raw.toString('utf8'));}catch(e){
+      return send(res,400,{error:'webhook body is not JSON'});}
+    if(!event||!event.id||!event.type)
+      return send(res,400,{error:'webhook event missing id/type'});
+    if(state.processedStripeEvents.includes(event.id))
+      return send(res,200,{received:true,duplicate:true});
+    const obj=(event.data&&event.data.object)||{};
+    const piId=event.type.startsWith('payment_intent.')?obj.id:(obj.payment_intent||null);
+    const chargeId=event.type.startsWith('charge.')?obj.id:(obj.latest_charge||null);
+    const order=db.orders.find(o=>o.payment&&(
+      (piId&&o.payment.paymentIntent===piId)||(chargeId&&o.payment.charge===chargeId)));
+    let applied=false;
+    if(order){
+      const pay=order.payment,prev=pay.status;
+      if(event.type==='payment_intent.succeeded'){
+        if(!['refunded','partially-refunded','disputed'].includes(prev))
+          pay.status=event.livemode?'paid':'paid-sandbox';
+        if(chargeId)pay.charge=chargeId;
+        applied=true;
+      }else if(event.type==='payment_intent.payment_failed'){
+        if(!['refunded','partially-refunded','disputed'].includes(prev))
+          pay.status='payment-failed';
+        pay.failureMessage=String((obj.last_payment_error&&obj.last_payment_error.message)||'').slice(0,200)||null;
+        applied=true;
+      }else if(event.type==='charge.refunded'){
+        const refundedCents=typeof obj.amount_refunded==='number'?obj.amount_refunded:null;
+        pay.refundedCents=refundedCents;
+        pay.status=(refundedCents!==null&&typeof obj.amount==='number'&&refundedCents<obj.amount)
+          ?'partially-refunded':'refunded';
+        if(chargeId)pay.charge=chargeId;
+        applied=true;
+      }else if(event.type==='charge.dispute.created'){
+        pay.status='disputed';
+        pay.disputeId=obj.id||null;
+        pay.disputeReason=String(obj.reason||'').slice(0,80)||null;
+        applied=true;
+      }
+      if(applied){
+        pay.webhook={eventId:event.id,type:event.type,at:new Date().toISOString(),livemode:!!event.livemode};
+        order.history=order.history||[];
+        order.history.push({status:'payment:'+pay.status,at:new Date().toISOString(),
+          stripeEvent:event.id,stripeType:event.type});
+        save();broadcast('order',pubOrder(order));
+      }
+    }
+    state.processedStripeEvents.push(event.id);
+    if(state.processedStripeEvents.length>1000)
+      state.processedStripeEvents=state.processedStripeEvents.slice(-1000);
+    saveState();
+    audit('stripe_webhook',{eventId:event.id,type:event.type,livemode:!!event.livemode,
+      orderId:order?order.id:null,applied});
+    return send(res,200,{received:true,applied,orderId:order?order.id:null});
   }
 
   // ---- Founder Admin v1 API (founder session only) ----
