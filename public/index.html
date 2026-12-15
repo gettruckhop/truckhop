@@ -10,6 +10,13 @@ header img{width:40px;height:40px;border-radius:10px;background:#fff}
 .sp{flex:1}.pill{border:1px solid #555;color:#fff;background:transparent;border-radius:99px;padding:7px 14px;font-weight:700;cursor:pointer}
 .pill.on{background:var(--orange);border-color:var(--orange)}
 .hero{background:linear-gradient(135deg,var(--orange),#c93a15);color:#fff;padding:34px 18px 26px}
+.paths{display:grid;grid-template-columns:1fr 1fr;gap:14px;max-width:980px;margin:-6px auto 0;padding:18px 18px 0}
+.path{display:block;background:#fff;border-radius:18px;padding:20px;text-decoration:none;color:var(--char);box-shadow:0 4px 18px rgba(34,37,42,.12);border:3px solid transparent}
+.path:hover{border-color:var(--orange)}.path .ico{font-size:32px}.path h2{margin:8px 0 6px;font-size:24px}
+.path p{margin:0;color:#555;line-height:1.5}.path .go{margin-top:12px;font-weight:900;color:var(--orange)}
+.path.truck{background:var(--char);color:#fff}.path.truck p{color:#ddd}.path.truck .go{color:var(--yellow)}
+.stagingbar{background:var(--yellow);color:#4a3600;text-align:center;font-weight:800;padding:8px 12px;font-size:13px}
+@media(max-width:640px){.paths{grid-template-columns:1fr}}
 .hero h1{margin:0;font-size:34px;line-height:1.1}.hero p{opacity:.92;max-width:560px}
 .wrap{max-width:1080px;margin:0 auto;padding:18px}
 .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:16px}
@@ -298,14 +305,16 @@ header .brandbox{min-width:0}
  .admform{grid-template-columns:1fr}
 }
 </style></head><body>
+<div class="stagingbar">STAGING — Phase 1 preview · fake lead data only · no live charges</div>
 <header><img src="/logo.png" alt=""><div class="brandbox"><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div><nav class="topnav">
 <button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
 <button class="pill" id="custBtn" onclick="setView('customer')">Customer</button>
 <button class="pill" id="opBtn" onclick="setView('operator')">Operator</button>
-<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button></nav></header>
+<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button>
+<a class="pill" href="/for-trucks.html" style="text-decoration:none">For trucks</a></nav></header>
 <div id="myOrderBar"></div><div id="app"></div>
-<footer>TruckHop · gettruckhop.com · Build v4 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
+<footer>TruckHop · gettruckhop.com · Build v4 · Staging Phase 1 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
 <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
 <script>
 let lang=localStorage.th_lang||'en', view=new URLSearchParams(location.search).get('view')||'customer';
@@ -412,7 +421,17 @@ function render(){
  if(view==='operator')return renderOp();
  if(showingStatus&&lastOrder)return renderStatus(lastOrder);
  if(current)return renderTruck();
- $('#app').innerHTML=`<div class="hero"><h1>${t().hero}</h1><p>${t().herop}</p></div><div class="wrap">
+ $('#app').innerHTML=`<div class="hero"><h1>${t().hero}</h1><p>${t().herop}</p></div>
+ <div class="paths">
+  <a class="path" href="#trucks"><div class="ico">🌮</div>
+   <h2>${x('Order food','Pedir comida')}</h2>
+   <p>${x('Browse trucks near you, order and pay ahead as a guest, and skip the line at the window.','Explora trucks cerca de ti, pide y paga por adelantado como invitado y evita la fila.')}</p>
+   <div class="go">${x('See trucks ↓','Ver trucks ↓')}</div></a>
+  <a class="path truck" href="/for-trucks.html"><div class="ico">🚚</div>
+   <h2>${x('Run a food truck?','¿Tienes un food truck?')}</h2>
+   <p>${x('Your own ordering page, kitchen screen, and pickup texts — 0% commission on your sales.','Tu propia página de pedidos, pantalla de cocina y mensajes de recogida — 0% de comisión en tus ventas.')}</p>
+   <div class="go">${x('Request a pilot →','Solicita un piloto →')}</div></a>
+ </div><div class="wrap" id="trucks">
  <div class="grid">${trucks.map(tr=>`<div class="card" onclick="openTruck('${tr.id}')">
   <div class="banner" style="background:${tr.color}22">${tr.img?`<img src="${tr.img}" alt="${tr.name}" loading="lazy">`:tr.emoji}</div><div class="b">
   <div class="cuisine">${tr.cuisine}</div><h3>${tr.name}</h3>${badge(tr)}

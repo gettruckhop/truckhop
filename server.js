@@ -11,6 +11,8 @@ const DATA=path.join(DATADIR,'orders.json');
 const STATEF=path.join(DATADIR,'state.json');
 const OPERF=path.join(DATADIR,'operators.json');
 const AUDITF=path.join(DATADIR,'audit.jsonl');
+const PILOTF=path.join(DATADIR,'pilot-leads.json');
+const pilotHits=new Map(); // ip -> timestamps (pilot form rate limit)
 fs.mkdirSync(DATADIR,{recursive:true});
 let db={orders:[],paused:{},seq:1000};
 try{db=JSON.parse(fs.readFileSync(DATA,'utf8'))}catch(e){}
@@ -787,6 +789,31 @@ const server=http.createServer(async(req,res)=>{
         note:'Tracking only — no Stripe/billing/order state touched.'});}
     return send(res,404,{error:'admin route not found'});
   }
+  if(p==='/api/pilot-requests'&&req.method==='POST'){
+    // Phase 1 staging: three-field pilot request. Fake/test leads only in
+    // staging; stored locally, no email/invite/charge is triggered.
+    const b=await body(req);
+    const truckName=String(b.truckName||'').trim().slice(0,80);
+    const contact=String(b.contact||'').trim().slice(0,120);
+    const location=String(b.location||'').trim().slice(0,120);
+    if(!truckName||!contact||!location)
+      return send(res,400,{error:'All three fields are required: truck name, mobile or email, city / usual location.'});
+    if(!(/@/.test(contact)||contact.replace(/\D/g,'').length>=7))
+      return send(res,400,{error:'Enter a valid mobile number or email.'});
+    const ip=req.socket.remoteAddress||'unknown',now=Date.now();
+    pilotHits.set(ip,(pilotHits.get(ip)||[]).filter(t=>now-t<3600000));
+    if(pilotHits.get(ip).length>=10)return send(res,429,{error:'Too many requests — please try again later.'});
+    pilotHits.get(ip).push(now);
+    let leads=[];try{leads=JSON.parse(fs.readFileSync(PILOTF,'utf8'))}catch(e){}
+    if(!Array.isArray(leads))leads=[];
+    const lead={id:'pilot-'+crypto.randomBytes(4).toString('hex'),
+      truckName,contact,location,at:new Date().toISOString(),staging:true};
+    leads.push(lead);leads=leads.slice(-500);
+    const tmp=PILOTF+'.tmp';fs.writeFileSync(tmp,JSON.stringify(leads,null,1));fs.renameSync(tmp,PILOTF);
+    audit('pilot_request',{leadId:lead.id});
+    return send(res,201,{ok:true,id:lead.id,staging:true,
+      note:'Staging preview — no invite sent, nothing charged.'});
+  }
   if(p==='/api/health') return send(res,200,{ok:true,build:BUILD,orders:db.orders.length});
   if(p.startsWith('/img-custom/')){ // owner-uploaded item photos (persistent disk)
     const fn=path.basename(p);
@@ -797,7 +824,7 @@ const server=http.createServer(async(req,res)=>{
     return res.end(fs.readFileSync(fp2));
   }
   // static (index, privacy.html, terms.html, logo)
-  const file=p==='/'?'index.html':p.slice(1);
+  const file=p==='/'?'index.html':p==='/for-trucks'?'for-trucks.html':p.slice(1);
   const fp=path.join(__dirname,'public',file);
   if(!fp.startsWith(path.join(__dirname,'public'))||!fs.existsSync(fp)||fs.statSync(fp).isDirectory()){
     res.writeHead(200,{'Content-Type':'text/html'});return res.end(fs.readFileSync(path.join(__dirname,'public','index.html')));

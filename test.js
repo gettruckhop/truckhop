@@ -787,6 +787,32 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
     /Refunds & tax — the defaults/.test(homeWh)&&/Reembolsos e impuestos/.test(homeWh)
     &&/truck bears the Stripe fee/.test(homeWh));
  }
+ // --- Phase 1 staging: two homepage paths, merchant page, pilot request ---
+ const home1=await (await fetch(B+'/')).text();
+ ok('homepage: two paths (order food / run a truck)',
+   /Order food/.test(home1)&&/Run a food truck/.test(home1)&&/for-trucks\.html/.test(home1));
+ ok('homepage: staging banner, logo/colors preserved',
+   /STAGING — Phase 1/.test(home1)&&/logo\.png/.test(home1)&&/#F04E23/.test(home1));
+ const merch=await fetch(B+'/for-trucks.html');const merchHtml=await merch.text();
+ ok('merchant page serves + pilot form has exactly 3 fields',
+   merch.status===200&&(merchHtml.match(/<input /g)||[]).length===3
+   &&/Truck name/.test(merchHtml)&&/Mobile number or email/.test(merchHtml)
+   &&/City \/ usual location/.test(merchHtml));
+ ok('merchant page: operator sign-in + direct menu link preserved',
+   /view=operator/.test(merchHtml)&&/\/crab-trap/.test(merchHtml));
+ const merchClean=await fetch(B+'/for-trucks');
+ ok('merchant clean route /for-trucks serves',merchClean.status===200);
+ const pilotBad=await post('/api/pilot-requests',{truckName:'Fake Tacos'});
+ ok('pilot request: missing fields rejected (400)',pilotBad.status===400);
+ const pilotBadContact=await post('/api/pilot-requests',
+   {truckName:'Fake Tacos',contact:'nope',location:'Forney, TX'});
+ ok('pilot request: bad contact rejected (400)',pilotBadContact.status===400);
+ const pilotOk=await post('/api/pilot-requests',
+   {truckName:'Fake Tacos (test)',contact:'test@example.com',location:'Forney, TX'});
+ ok('pilot request: fake lead accepted 201 staging, no invite/charge',
+   pilotOk.status===201&&pilotOk.data.ok===true&&pilotOk.data.staging===true&&!!pilotOk.data.id);
+ const directMenu=await fetch(B+'/crab-trap');
+ ok('direct menu link /crab-trap still serves app',directMenu.status===200);
  // --- Legal pages + signout ---
  for(const page of ['/privacy.html','/terms.html']){
    const r=await fetch(B+page);const html=await r.text();

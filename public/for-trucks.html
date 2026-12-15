@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>TruckHop for Trucks — Request a pilot</title>
+<style>
+:root{--orange:#F04E23;--green:#2FA84F;--char:#22252A;--cream:#FFF8F0;--yellow:#FFC531}
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--cream);color:var(--char)}
+header{display:flex;align-items:center;gap:12px;padding:14px 18px;background:#fff;border-bottom:1px solid #eee;position:sticky;top:0;z-index:5}
+header img{width:46px;height:46px;border-radius:12px}.brand{font-weight:900;font-size:24px}.brand span{color:var(--orange)}
+.tag{font-size:13px;color:#666}.sp{flex:1}
+.pill{border:2px solid #ddd;background:#fff;border-radius:999px;padding:8px 14px;font-weight:700;color:var(--char);text-decoration:none;font-size:14px}
+.pill.on{background:var(--char);color:#fff;border-color:var(--char)}
+.hero{background:linear-gradient(135deg,var(--orange),#c93a15);color:#fff;padding:44px 18px 36px}
+.hero .in,.wrap{max-width:980px;margin:0 auto}.hero h1{margin:0 0 10px;font-size:40px;line-height:1.08}
+.hero p{font-size:18px;opacity:.95;max-width:640px;line-height:1.5}
+.btn{display:inline-block;background:var(--green);color:#fff;border:0;border-radius:14px;padding:15px 22px;font-size:17px;font-weight:800;text-decoration:none;cursor:pointer;width:100%}
+.btn.alt{background:#fff;color:var(--orange);width:auto}
+.staging{background:var(--yellow);color:#4a3600;text-align:center;font-weight:800;padding:9px 14px;font-size:14px}
+.wrap{padding:26px 18px 40px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}
+.card,.panel{background:#fff;border-radius:18px;padding:20px;box-shadow:0 2px 14px rgba(34,37,42,.07)}
+.card h3{margin:6px 0}.card p,.panel p{color:#555;line-height:1.55}.ico{font-size:30px}
+h2{font-size:28px;margin:34px 0 14px}.price{font-size:38px;font-weight:900}.price small{font-size:16px;color:#666}
+label{display:block;font-weight:800;margin:16px 0 6px}input{width:100%;padding:14px;border:2px solid #ddd;border-radius:12px;font-size:16px}
+input:focus{outline:3px solid #ffd9cf;border-color:var(--orange)}
+.note{font-size:13px;color:#777;line-height:1.5}.ok{background:#e7f6ec;border:2px solid var(--green);border-radius:14px;padding:16px;font-weight:700}
+.err{background:#fdecea;border:2px solid #d33;border-radius:14px;padding:14px;font-weight:700}
+footer{text-align:center;color:#777;padding:26px 16px 40px;font-size:14px;line-height:1.7}footer a{color:var(--orange)}
+@media(max-width:560px){.hero h1{font-size:31px}.tag{display:none}}
+</style></head><body>
+<div class="staging">STAGING — Phase 1 preview · fake lead data only · no live charges, no merchant invites</div>
+<header><img src="/logo.png" alt="TruckHop logo"><div><div class="brand">Truck<span>Hop</span></div>
+<div class="tag">Order ahead. Skip the line.</div></div><div class="sp"></div>
+<a class="pill" href="/?view=customer">Order food</a>
+<a class="pill on" href="/for-trucks.html">For trucks</a>
+<a class="pill" href="/?view=operator">Operator sign in</a></header>
+
+<section class="hero"><div class="in">
+<h1>Your regulars order ahead.<br>You just cook.</h1>
+<p>TruckHop gives your food truck its own ordering page, a kitchen screen that dings when orders land, and pickup texts in English and Spanish — without giving up 15–30% of every sale.</p>
+<a class="btn alt" href="#pilot">Request a pilot ↓</a>
+</div></section>
+
+<main class="wrap">
+<h2>How it works</h2>
+<div class="grid">
+<div class="card"><div class="ico">🔗</div><h3>Your own link + QR</h3>
+<p>Share your TruckHop page on your truck, socials, and cards. Guests order as guests — no app download, no account. See a live example: <a href="/crab-trap">/crab-trap</a>.</p></div>
+<div class="card"><div class="ico">🔔</div><h3>Kitchen screen that dings</h3>
+<p>Orders auto-accept and land on a simple kitchen display: Preparing → Ready → Picked up. Pause orders or mark items sold out in one tap when the rush hits.</p></div>
+<div class="card"><div class="ico">💬</div><h3>Pickup texts, EN / ES</h3>
+<p>Guests get confirmed, preparing, and ready texts with a pickup code, so the window line stays short and nobody hovers asking “is mine ready?”</p></div>
+</div>
+
+<h2>Simple pricing</h2>
+<div class="grid">
+<div class="card"><div class="price">$39<small>/mo founding</small></div>
+<p><b>0% commission on your sales.</b> Prepaid in-app orders carry a 1% platform fee plus standard card processing. Pay-at-pickup orders: no TruckHop fee at all. You are the merchant of record — payouts go to your bank.</p></div>
+<div class="card"><h3>No proprietary tablet required</h3>
+<p>Run the kitchen screen on a phone or tablet you already own. Keep your menu, prices, hours, and sold-out items updated yourself — changes apply instantly.</p></div>
+</div>
+
+<section class="panel" id="pilot" style="margin-top:34px">
+<h2 style="margin-top:0">Request a pilot</h2>
+<p>Three fields. That’s it. We’ll reach out to talk through your menu, hours, and a start date. Staging preview: use fake/test details only — nothing here sends an invite or charges anything.</p>
+<form id="pilotForm" novalidate>
+<label for="truckName">1 · Truck name</label>
+<input id="truckName" name="truckName" autocomplete="organization" maxlength="80" required placeholder="e.g. Test Tacos (fake)">
+<label for="contact">2 · Mobile number or email</label>
+<input id="contact" name="contact" autocomplete="email" maxlength="120" required placeholder="e.g. 214-555-0100 or test@example.com">
+<label for="location">3 · City / usual location</label>
+<input id="location" name="location" autocomplete="address-level2" maxlength="120" required placeholder="e.g. Forney, TX">
+<p class="note">By requesting a pilot you agree we may contact you about TruckHop. No spam, no obligation. See <a href="/privacy.html">Privacy Policy</a> and <a href="/terms.html">Terms</a>.</p>
+<button class="btn" type="submit" id="submitBtn">Request my pilot</button>
+<div id="result" style="margin-top:14px" aria-live="polite"></div>
+</form></section>
+</main>
+<footer>TruckHop · gettruckhop.com · Staging Phase 1 · Sandbox payments — no real charges yet<br>
+<a href="/?view=customer">Order food</a> · <a href="/?view=operator">Operator sign in</a> ·
+<a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
+<script>
+document.getElementById('pilotForm').addEventListener('submit',async e=>{
+ e.preventDefault();
+ const btn=document.getElementById('submitBtn'),out=document.getElementById('result');
+ const payload={truckName:truckName.value.trim(),contact:contact.value.trim(),location:location.value.trim()};
+ if(!payload.truckName||!payload.contact||!payload.location){
+   out.innerHTML='<div class="err">Please fill in all three fields.</div>';return;}
+ btn.disabled=true;btn.textContent='Sending…';
+ try{
+  const r=await fetch('/api/pilot-requests',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||'Something went wrong — please try again.');
+  out.innerHTML='<div class="ok">✅ Pilot request received (staging ref '+d.id+'). This is a preview — no invite was sent and nothing was charged.</div>';
+  e.target.reset();
+ }catch(err){out.innerHTML='<div class="err">'+err.message+'</div>';}
+ btn.disabled=false;btn.textContent='Request my pilot';
+});
+</script></body></html>
