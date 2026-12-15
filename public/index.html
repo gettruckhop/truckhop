@@ -1173,6 +1173,12 @@ async function founderSignin(){
 async function founderSignout(){await adminFetch('/api/admin/signout',{method:'POST'});
  founderToken=null;localStorage.removeItem('th_founder_token');adminData=null;adminDetail=null;render();}
 function adminStageFilter(s){adminStage=s;adminDetail=null;loadAdmin()}
+async function setPaymentsMode(mode){
+ if(mode==='off'&&!confirm('Turn online payments OFF? Prepay orders will fail closed; pay-at-pickup still works.'))return;
+ if(mode==='sandbox'&&!confirm('Sandbox mode requires a real Stripe test charge. If the sandbox key is not configured, prepay will fail closed. Continue?'))return;
+ const{r,d}=await adminFetch('/api/admin/payments',{method:'PATCH',body:JSON.stringify({mode})});
+ if(!r.ok){adminErr=d.error||'Payments switch failed';render();return}
+ adminErr='';loadAdmin();}
 async function adminOpen(id){const{r,d}=await adminFetch('/api/admin/merchants/'+id);
  if(r.ok){adminDetail=d.merchant;render()}}
 async function adminSave(){
@@ -1239,6 +1245,13 @@ function renderAdmin(){
    ${card('Merchant gross sales',money(rv.merchantGrossSales),'all','live orders only, sandbox excluded',true)}
    ${card('Refundable deposits held',money(rv.refundableDepositsHeld),'all','not revenue',true)}
   </div>
+  <div class="admpanel"><h3>💳 Payments switch</h3>
+   <p class="meta">Current mode: <b>${esc(o.paymentsMode||'demo')}</b> · Live is locked until all live-money gates pass.</p>
+   <div style="display:flex;gap:8px;flex-wrap:wrap">
+    ${['off','demo','sandbox'].map(m=>`<button class="btn ${o.paymentsMode===m?'green':'ghost'}" style="width:auto" onclick="setPaymentsMode('${m}')">${m==='off'?'⛔ Off':m==='demo'?'🧪 Demo':'🏖️ Sandbox'}</button>`).join('')}
+    <button class="btn ghost" style="width:auto" disabled title="Locked until gates pass">🔒 Live (locked)</button>
+   </div>
+   <p class="meta">Off = prepay fails closed, no charge. Demo = simulated, labeled. Sandbox = real Stripe test charge required, never simulated. Secret keys stay in Render env only.</p></div>
   <p class="meta">${esc(rv.note)}</p>
   <div class="admalerts">${alertList('⚠️ Past due',o.pastDue,i=>i.billingStatus+' · '+i.nextAction)}
   ${alertList('📄 Missing agreements',o.missingAgreements,i=>i.agreementStatus)}
