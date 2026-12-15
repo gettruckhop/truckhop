@@ -1,5 +1,7 @@
 name: unzip-staging
-on: workflow_dispatch
+on:
+  push:
+    branches: [staging-phase1]
 permissions:
   contents: write
 jobs:
@@ -12,7 +14,7 @@ jobs:
       - name: Extract staging zip
         run: |
           set -e
-          test -f truckhop-staging-phase1.zip
+          if [ ! -f truckhop-staging-phase1.zip ]; then echo "zip already extracted"; exit 0; fi
           mkdir -p /tmp/app
           unzip -o truckhop-staging-phase1.zip -d /tmp/app
           test -f /tmp/app/server.js
