@@ -33,7 +33,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const order=await post('/api/orders',{truckId:'la-cocina',name:'Vision QA',payMode:'sandbox-card',idempotencyKey:key,items:[{name:'Al Pastor Tacos (3)',qty:1},{name:'Agua Fresca',qty:1}]});
  ok('sandbox order created',order.status===201);
  ok('paid-sandbox',order.data.order?.payment.status==='paid-sandbox');
- ok('direct charge mode',order.data.order?.payment.mode==='direct-charge-sandbox');
+ ok('default demo mode simulated + labeled',order.data.order?.payment.mode==='demo-sandbox-simulated'&&order.data.order.payment.simulated===true);
  const dup=await post('/api/orders',{truckId:'la-cocina',name:'Vision QA',payMode:'sandbox-card',idempotencyKey:key,items:[{name:'Al Pastor Tacos (3)',qty:1}]});
  ok('idempotent duplicate returns same order',dup.data.order?.id===order.data.order.id);
  const q=await j('/api/orders?truck=la-cocina',{headers:{Authorization:'Bearer '+cocinaCrew.data.token}});
@@ -555,11 +555,25 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  const srcRow=ov2.data.ordersBySource.find(s=>s.source==='barbershop-741');
  ok('admin orders-by-source counts completed orders only',
    !!srcRow&&srcRow.completedOrders>=1&&srcRow.gross>0);
+
+ // Founder payments switch: off/demo/sandbox, live locked
+ const payGet=await j('/api/admin/payments',fH);
+ ok('payments switch default demo + live locked',payGet.data.mode==='demo'&&payGet.data.liveLocked===true);
+ const payLive=await j('/api/admin/payments',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:fH.headers.Authorization},body:JSON.stringify({mode:'live'})});
+ ok('live mode locked 403',payLive.status===403);
+ const payOff=await j('/api/admin/payments',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:fH.headers.Authorization},body:JSON.stringify({mode:'off'})});
+ const offOrder=await post('/api/orders',{truckId:'la-cocina',name:'Off QA',payMode:'sandbox-card',idempotencyKey:'test-off-'+Date.now(),items:[{name:'Elote',qty:1}]});
+ ok('payments off: prepay 503 no order',payOff.data.mode==='off'&&offOrder.status===503&&!offOrder.data.order);
+ const paySandbox=await j('/api/admin/payments',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:fH.headers.Authorization},body:JSON.stringify({mode:'sandbox'})});
+ const sbOrder=await post('/api/orders',{truckId:'la-cocina',name:'Sandbox QA',payMode:'sandbox-card',idempotencyKey:'test-sb-'+Date.now(),items:[{name:'Elote',qty:1}]});
+ ok('sandbox mode: real test charge or fail closed, never simulated',
+   paySandbox.data.mode==='sandbox'&&((sbOrder.status===201&&sbOrder.data.order.payment.simulated===false)||sbOrder.status===502));
+ await j('/api/admin/payments',{method:'PATCH',headers:{'Content-Type':'application/json',Authorization:fH.headers.Authorization},body:JSON.stringify({mode:'demo'})});
  const homeAdmin=await (await fetch(B+'/?view=admin')).text();
  ok('admin UI: founder sign-in, overview cards, roster, edit tracking',
    /Founder Admin/.test(homeAdmin)&&/renderAdmin/.test(homeAdmin)
    &&/adminStageFilter/.test(homeAdmin)&&/Save tracking fields/.test(homeAdmin)
-   &&/demo excluded/.test(homeAdmin)&&/orderSource/.test(homeAdmin));
+   &&/demo excluded/.test(homeAdmin)&&/orderSource/.test(homeAdmin)&&/Payments switch/.test(homeAdmin)&&/Live \(locked\)/.test(homeAdmin));
  // --- Mobile overflow guard + responsive header + admin polish ---
  ok('overflow guard: html,body overflow-x clip + box-sizing',
    /html,body\{overflow-x:hidden;overflow-x:clip/.test(homeAdmin)&&/\*\{box-sizing:border-box\}/.test(homeAdmin));
@@ -577,7 +591,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  {
   const fs=require('fs'),os=require('os'),path=require('path'),{spawn}=require('child_process');
   const stripeMod=require('./stripe-sandbox');
-  const savedEnv={};for(const k of ['STRIPE_FALLBACK_OFF','REQUIRE_STRIPE_SANDBOX','STRIPE_SECRET_KEY','STRIPE_SANDBOX_HELPER']){savedEnv[k]=process.env[k];delete process.env[k];}
+  const savedEnv={};for(const k of ['STRIPE_FALLBACK_OFF','REQUIRE_STRIPE_SANDBOX','STRIPE_SECRET_KEY','STRIPE_SANDBOX_HELPER','STRIPE_API_BASE']){savedEnv[k]=process.env[k];delete process.env[k];}
   const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'th-stripe-'));
   const mock=(name,body)=>{const p=path.join(tmp,name);fs.writeFileSync(p,body);return p;};
   const okHelper=mock('ok.py',`import json;print(json.dumps({"id":"pi_mock_ok","livemode":False,"status":"succeeded","latest_charge":"ch_mock"}))`);
@@ -619,10 +633,29 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
   const sSecret=await charge();
   ok('STRIPE_SECRET_KEY set + helper failure: fail closed',!sSecret.ok&&sSecret.code==='stripe_unavailable');
   delete process.env.STRIPE_SECRET_KEY;
+
+  // Render path: STRIPE_SECRET_KEY direct API (test key only, idempotency header)
+  {
+    const http=require('http');let seen=null;
+    const srv=http.createServer((req,res)=>{let b='';req.on('data',c=>b+=c);req.on('end',()=>{
+      seen={url:req.url,auth:req.headers.authorization,acct:req.headers['stripe-account'],idem:req.headers['idempotency-key'],body:b};
+      res.setHeader('Content-Type','application/json');
+      res.end(JSON.stringify({id:'pi_env_ok',livemode:false,status:'succeeded',latest_charge:'ch_env'}));});});
+    await new Promise(r=>srv.listen(0,'127.0.0.1',r));
+    process.env.STRIPE_API_BASE='http://127.0.0.1:'+srv.address().port;
+    process.env.STRIPE_SECRET_KEY='rk_test_mock';
+    const sEnv=await charge();
+    ok('Render env test key: direct API charge + Stripe-Account + idempotency + 1% fee',
+      sEnv.ok&&sEnv.paymentIntent==='pi_env_ok'&&seen.acct==='acct_mock'&&seen.idem==='testkey123456'&&/application_fee_amount=15/.test(seen.body));
+    process.env.STRIPE_SECRET_KEY='sk_live_mock';
+    const sLiveKey=await charge();
+    ok('live key refused fail-closed',!sLiveKey.ok&&sLiveKey.code==='stripe_unavailable');
+    delete process.env.STRIPE_SECRET_KEY;delete process.env.STRIPE_API_BASE;srv.close();
+  }
   // E2E: second server instance, fallback-off, isolated data dir.
   const childData=fs.mkdtempSync(path.join(os.tmpdir(),'th-data-'));
   const childEnv={...process.env,PORT:'4174',TRUCKHOP_DATADIR:childData,
-    STRIPE_FALLBACK_OFF:'1',STRIPE_SANDBOX_HELPER:path.join(tmp,'missing.py')};
+    PAYMENTS_MODE:'sandbox',STRIPE_FALLBACK_OFF:'1',STRIPE_SANDBOX_HELPER:path.join(tmp,'missing.py')};
   delete childEnv.STRIPE_SECRET_KEY;delete childEnv.REQUIRE_STRIPE_SANDBOX;
   const child=spawn('node',['server.js'],{cwd:__dirname,env:childEnv,stdio:'ignore'});
   try{

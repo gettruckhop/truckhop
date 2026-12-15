@@ -18,8 +18,10 @@ function save(){const t=DATA+'.tmp';fs.writeFileSync(t,JSON.stringify(db,null,1)
 // Shift state: sold-out items + closed intake per truck.
 // Owner state: menu price overrides + storefront template + truck config
 // (profile/schedule/ordering/payments/team/notifications) per truck.
-let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{}};
-try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+let state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo'};
+try{state={soldOut:{},closed:{},priceOverrides:{},templates:{},config:{},customItems:{},paymentsMode:'demo',...JSON.parse(fs.readFileSync(STATEF,'utf8'))}}catch(e){}
+if(['off','demo','sandbox'].includes(process.env.PAYMENTS_MODE))state.paymentsMode=process.env.PAYMENTS_MODE;
+if(!['off','demo','sandbox'].includes(state.paymentsMode))state.paymentsMode='demo';
 state.priceOverrides=state.priceOverrides||{};state.templates=state.templates||{};state.config=state.config||{};state.customItems=state.customItems||{};
 // Owner-added menu items (Add Item + photo enhance): persisted in state,
 // photos on the persistent disk under data/img/, served /img-custom/.
@@ -578,11 +580,18 @@ const server=http.createServer(async(req,res)=>{
     const amountCents=Math.round(total*100);
     let payment={mode:'demo-no-charge',status:'simulated'};
     if(b.payMode==='sandbox-card'){
-      const r=await stripe.sandboxCharge({amountCents,truck,idempotencyKey:b.idempotencyKey,
-        description:`TruckHop sandbox order — ${truck.name}`});
-      // Fail closed: no order is created/persisted on payment failure.
-      if(!r.ok) return send(res,502,{error:r.error,errorEs:r.errorEs,code:r.code||'payment_failed'});
-      payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents,simulated:!!r.simulated};
+      if(state.paymentsMode==='off')
+        return send(res,503,{error:'Online payment is turned off right now. No charge was made.',errorEs:'El pago en línea está desactivado ahora. No se hizo ningún cargo.',code:'payments_off'});
+      if(state.paymentsMode==='demo'){
+        payment={mode:'demo-sandbox-simulated',status:'paid-sandbox',paymentIntent:'pi_demo_'+b.idempotencyKey.slice(0,12),applicationFeeCents:stripe.applicationFeeCents(amountCents),simulated:true};
+      }else{ // sandbox: real test-mode charge required, never simulate
+        const prevFallback=process.env.STRIPE_FALLBACK_OFF;process.env.STRIPE_FALLBACK_OFF='1';
+        let r;try{r=await stripe.sandboxCharge({amountCents,truck,idempotencyKey:b.idempotencyKey,
+          description:`TruckHop sandbox order — ${truck.name}`});}
+        finally{if(prevFallback===undefined)delete process.env.STRIPE_FALLBACK_OFF;else process.env.STRIPE_FALLBACK_OFF=prevFallback;}
+        if(!r.ok||r.simulated) return send(res,502,{error:r.error||'Payment could not be completed and no charge was made.',errorEs:r.errorEs,code:r.code||'payment_failed'});
+        payment={mode:r.mode,status:'paid-sandbox',paymentIntent:r.paymentIntent,applicationFeeCents:r.applicationFeeCents,simulated:false};
+      }
     }else if(wantPickup){
       payment={mode:'pay-at-pickup',status:'due-at-pickup'};
     }
@@ -650,7 +659,17 @@ const server=http.createServer(async(req,res)=>{
   }
   if(p.startsWith('/api/admin/')){
     const s=requireFounder(req,res);if(!s)return;
-    if(p==='/api/admin/overview'&&req.method==='GET') return send(res,200,adminOverview());
+    if(p==='/api/admin/overview'&&req.method==='GET') return send(res,200,{...adminOverview(),paymentsMode:state.paymentsMode,liveLocked:true});
+    if(p==='/api/admin/payments'&&req.method==='GET')
+      return send(res,200,{mode:state.paymentsMode,modes:['off','demo','sandbox'],liveLocked:true,
+        liveGates:['sandbox verified on Render','Vision QA','webhook signature','live Connect onboarding','refund/chargeback policy','sales tax/CPA','MFA + PIN change + backups','pilot agreement/support']});
+    if(p==='/api/admin/payments'&&req.method==='PATCH'){
+      const b=await body(req);
+      if(b.mode==='live') return send(res,403,{error:'Live payments are locked until all live-money gates pass.'});
+      if(!['off','demo','sandbox'].includes(b.mode)) return send(res,400,{error:'mode must be off, demo, or sandbox'});
+      const from=state.paymentsMode;state.paymentsMode=b.mode;saveState();
+      audit('payments_mode_change',{from,to:b.mode});
+      return send(res,200,{ok:true,mode:state.paymentsMode,from,liveLocked:true});}
     if(p==='/api/admin/merchants'&&req.method==='GET'){
       const stage=u.searchParams.get('stage');
       if(stage&&!LIFECYCLES.includes(stage)) return send(res,400,{error:'unknown stage'});
