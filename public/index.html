@@ -968,6 +968,9 @@ function settingsHtml(tr){
     <tr><td>TruckHop 1% (${x('prepaid only','solo prepagado')})</td><td>−${money(exHop)}</td></tr>
     <tr><td><b>${x('Truck receives (before tax remittance)','Truck recibe (antes de remitir impuesto)')}</b></td><td>${money(exTruck)}</td></tr>
    </table>
+   <h3 style="margin-top:22px">${x('Refunds & tax — the defaults','Reembolsos e impuestos — reglas base')}</h3>
+   <p class="hint">${x('Truck-caused failure (closed, sold out, cannot serve): customer refunded automatically, truck bears the Stripe fee kept on the refund. App-caused failure: customer refunded, TruckHop bears that fee. Prepaid no-show: charge stands, refund at truck discretion. Sales tax is in the order total; the truck is the seller and remits it (Stripe Tax optional later).',
+     'Falla del truck (cerrado, agotado, no puede servir): reembolso automático al cliente, el truck asume la tarifa que Stripe retiene. Falla de la app: reembolso al cliente, TruckHop asume esa tarifa. No recoger un pedido prepagado: el cargo se mantiene, reembolso a criterio del truck. El impuesto va en el total; el truck es el vendedor y lo remite (Stripe Tax opcional después).')}</p>
   </div>
   <div class="dashpanel cfg"><h3>👥 ${x('Team','Equipo')}</h3>
    <div class="dashrow"><span><b>${x('Owner','Dueño')}</b> — ${x('everything: kitchen, dashboard, menu, settings, payments','todo: cocina, panel, menú, ajustes, pagos')}</span>

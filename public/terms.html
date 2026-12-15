@@ -7,7 +7,7 @@ a{color:#F04E23}.note{background:#fff3d6;border-radius:12px;padding:12px 16px}fo
 <header><div class="brand">Truck<span>Hop</span></div></header>
 <main>
 <h1>Terms of Service</h1>
-<p><b>TruckHop</b> is operated by <b>ElyriaSoft</b>. Last updated December 12, 2026.
+<p><b>TruckHop</b> is operated by <b>ElyriaSoft</b>. Last updated December 15, 2026.
 Questions: <a href="mailto:support@gettruckhop.com">support@gettruckhop.com</a>.</p>
 
 <div class="note"><b>Demo / sandbox notice:</b> TruckHop is currently in pilot testing.
@@ -31,10 +31,17 @@ Guests see the full total, including tax, before paying.</p>
 <ul>
 <li>An order is accepted when the truck's queue receives it (auto-accept) and you receive a pickup code.</li>
 <li><b>Prepaid no-shows:</b> if you prepay and do not pick up your order, the charge stands; refunds for no-shows are at the truck's discretion, since food was prepared for you.</li>
-<li><b>Truck-side failure:</b> if the truck cannot fulfill your prepaid order (closed, sold out after acceptance, or unable to serve), you receive an automatic refund to your original payment method.</li>
+<li><b>Truck-side failure:</b> if the truck cannot fulfill your prepaid order (closed, sold out after acceptance, or unable to serve), you receive an automatic refund to your original payment method. The truck bears the payment-processing fee Stripe keeps on that refund.</li>
+<li><b>App-side failure:</b> if a TruckHop software error causes a charge for an order that was not properly placed or fulfilled, you receive a refund to your original payment method and TruckHop bears the processing fee Stripe keeps.</li>
 <li>Show your pickup code (and name) at the window. Keep your code private — anyone with the code can view order status.</li>
 <li>A truck may pause orders or close intake at any time (for example when slammed or sold out); orders already accepted will be prepared or refunded as above.</li>
 </ul>
+
+<h2>Sales tax</h2>
+<p>The truck is the seller of the food. Sales tax is included in the order
+total shown before you pay, is collected for the truck as part of its sale,
+and the truck is responsible for remitting it. TruckHop provides ordering
+software and does not remit the truck's sales tax.</p>
 
 <h2>Text messages</h2>
 <p>Order texts are optional and transactional only (confirmed, preparing, ready,
@@ -71,7 +78,10 @@ menú, precios, horarios, calidad e impuestos. TruckHop cobra suscripción al tr
 0% de comisión sobre ventas, y 1% solo en pedidos prepagados en la app. Si prepagas
 y no recoges tu pedido, el cargo se mantiene y cualquier reembolso queda a criterio
 del truck; si el truck no puede cumplir tu pedido prepagado, recibes reembolso
-automático. Los mensajes de texto son opcionales (hasta 4 por pedido; pueden aplicar
+automático y el truck asume la tarifa de procesamiento que Stripe retiene; si
+un error de la app TruckHop causa el cargo, TruckHop asume esa tarifa. El
+impuesto sobre ventas va incluido en el total, se cobra para el truck como
+vendedor, y el truck lo remite. Los mensajes de texto son opcionales (hasta 4 por pedido; pueden aplicar
 tarifas; responde STOP para cancelar, HELP para ayuda). Los operadores deben cuidar
 sus credenciales, usar solo su truck asignado y mantener menú y estados al día.
 Contacto: <a href="mailto:support@gettruckhop.com">support@gettruckhop.com</a>.</p>
