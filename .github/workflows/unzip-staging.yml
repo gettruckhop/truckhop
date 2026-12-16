@@ -1,0 +1,26 @@
+name: unzip-staging
+on:
+  push:
+    branches: [staging-phase1]
+permissions:
+  contents: write
+jobs:
+  unzip:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: staging-phase1
+      - name: Unzip staging package
+        run: |
+          if [ ! -f truckhop-staging-phase1.zip ]; then echo "no zip, skipping"; exit 0; fi
+          mkdir -p /tmp/pkg && unzip -o -q truckhop-staging-phase1.zip -d /tmp/pkg
+          SRC=/tmp/pkg; [ -d /tmp/pkg/truckhop-staging-phase1 ] && SRC=/tmp/pkg/truckhop-staging-phase1
+          rsync -a --delete --exclude='.git/' "$SRC"/ ./
+          rm -rf .github truckhop-staging-phase1.zip
+          git config user.name "truckhop-staging-bot"
+          git config user.email "staging@gettruckhop.com"
+          git add -A
+          git commit -m "Deploy staging-phase1 app from zip" || echo "nothing to commit"
+          git push origin staging-phase1
