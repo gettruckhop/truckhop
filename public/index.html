@@ -309,17 +309,17 @@ header .brandbox{min-width:0}
 <header><img src="/logo.png" alt=""><div class="brandbox"><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div><nav class="topnav">
 <button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
-<button class="pill" id="custBtn" onclick="setView('customer')">Customer</button>
-<button class="pill" id="opBtn" onclick="setView('operator')">Operator</button>
-<button class="pill" id="admBtn" onclick="setView('admin')">Admin</button>
-<a class="pill" href="/for-trucks.html" style="text-decoration:none">For trucks</a></nav></header>
+<a class="pill" href="/" style="text-decoration:none">Home</a>
+<a class="pill" href="/find-a-food-truck" style="text-decoration:none">Find a Food Truck</a>
+<a class="pill" href="/for-trucks" style="text-decoration:none">I Run a Food Truck</a></nav></header>
 <div id="myOrderBar"></div><div id="app"></div>
 <footer>TruckHop · gettruckhop.com · Build v4 · Staging Phase 1 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
-<a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
+<a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · <a href="/admin">Founder Admin sign in</a> · support@gettruckhop.com</footer>
 <script>
-let lang=localStorage.th_lang||'en', view=new URLSearchParams(location.search).get('view')||'customer';
-const pathSlug=location.pathname.replace(/^\/|\/$/g,'');
-if(pathSlug==='admin')view='admin';
+let lang=localStorage.th_lang||'en';const pathSlug=location.pathname.replace(/^\/|\/$/g,'');
+let view=new URLSearchParams(location.search).get('view')||'welcome';
+if(pathSlug==='admin')view='admin';else if(pathSlug==='operator')view='operator';
+else if(pathSlug==='find-a-food-truck')view='customer';else if(pathSlug)view='customer';
 const srcParam=new URLSearchParams(location.search).get('src');
 if(srcParam&&/^[a-z0-9][a-z0-9-_]{0,39}$/i.test(srcParam))sessionStorage.th_src=srcParam.toLowerCase();
 const orderSource=()=>sessionStorage.th_src||'direct';
@@ -387,7 +387,7 @@ async function load(){trucks=(await(await fetch('/api/trucks')).json()).trucks;
  const saved=localStorage.th_order_code;
  if(saved&&!lastOrder){try{const r=await fetch('/api/status/'+encodeURIComponent(saved));
   if(r.ok)lastOrder=(await r.json()).order;else localStorage.removeItem('th_order_code');}catch(e){}}
- if(view==='customer'&&pathSlug&&pathSlug!=='admin'&&!current){
+ if(view==='customer'&&pathSlug&&!['admin','operator','find-a-food-truck'].includes(pathSlug)&&!current){
    const tr=trucks.find(x=>x.id===pathSlug&&x.live);
    if(tr){current=tr;if(tr.defaultLang)lang=tr.defaultLang;}}
  render()}
@@ -415,23 +415,24 @@ function render(){
  syncWakeLock(false);syncDingRepeat();
  document.body.classList.toggle('opmode',view==='operator'&&!!opSession);
  $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
- $('#custBtn').className='pill'+(view==='customer'?' on':'');$('#opBtn').className='pill'+(view==='operator'?' on':'');const ab=$('#admBtn');if(ab)ab.className='pill'+(view==='admin'?' on':'');
  renderMyOrderBar();
  if(view==='admin')return renderAdmin();
  if(view==='operator')return renderOp();
  if(showingStatus&&lastOrder)return renderStatus(lastOrder);
  if(current)return renderTruck();
- $('#app').innerHTML=`<div class="hero"><h1>${t().hero}</h1><p>${t().herop}</p></div>
+ if(view==='welcome'){$('#app').innerHTML=`<div class="hero"><h1>${x('Welcome to TruckHop','Bienvenido a TruckHop')}</h1><p>${t().herop}</p></div>
  <div class="paths">
-  <a class="path" href="#trucks"><div class="ico">🌮</div>
-   <h2>${x('Order food','Pedir comida')}</h2>
+  <a class="path" href="/find-a-food-truck"><div class="ico">🌮</div>
+   <h2>${x('Find a Food Truck','Encuentra un food truck')}</h2>
    <p>${x('Browse trucks near you, order and pay ahead as a guest, and skip the line at the window.','Explora trucks cerca de ti, pide y paga por adelantado como invitado y evita la fila.')}</p>
-   <div class="go">${x('See trucks ↓','Ver trucks ↓')}</div></a>
-  <a class="path truck" href="/for-trucks.html"><div class="ico">🚚</div>
-   <h2>${x('Run a food truck?','¿Tienes un food truck?')}</h2>
+   <div class="go">${x('Find a Food Truck →','Encuentra un food truck →')}</div></a>
+  <a class="path truck" href="/for-trucks"><div class="ico">🚚</div>
+   <h2>${x('I Run a Food Truck','Tengo un food truck')}</h2>
    <p>${x('Your own ordering page, kitchen screen, and pickup texts — 0% commission on your sales.','Tu propia página de pedidos, pantalla de cocina y mensajes de recogida — 0% de comisión en tus ventas.')}</p>
    <div class="go">${x('Request a pilot →','Solicita un piloto →')}</div></a>
- </div><div class="wrap" id="trucks">
+ </div>`;return}
+ $('#app').innerHTML=`<div class="hero"><h1>${x('Find a Food Truck','Encuentra un food truck')}</h1><p>${t().herop}</p></div>
+ <div class="wrap" id="trucks">
  <div class="grid">${trucks.map(tr=>`<div class="card" onclick="openTruck('${tr.id}')">
   <div class="banner" style="background:${tr.color}22">${tr.img?`<img src="${tr.img}" alt="${tr.name}" loading="lazy">`:tr.emoji}</div><div class="b">
   <div class="cuisine">${tr.cuisine}</div><h3>${tr.name}</h3>${badge(tr)}

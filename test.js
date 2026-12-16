@@ -580,7 +580,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('responsive header: topnav wraps full-width on phone, tagline hidden, pills shrink',
    /class="topnav"/.test(homeAdmin)&&/@media\(max-width:640px\)/.test(homeAdmin)
    &&/\.topnav\{flex:1 1 100%/.test(homeAdmin)&&/\.tag\{display:none\}/.test(homeAdmin)
-   &&/\.topnav \.pill\{flex:1/.test(homeAdmin)&&/id="admBtn"/.test(homeAdmin));
+   &&/\.topnav \.pill\{flex:1/.test(homeAdmin)&&!/id="admBtn"/.test(homeAdmin));
  ok('hero/cards cannot exceed viewport (minmax min(240px,100%))',
    /minmax\(min\(240px,100%\),1fr\)/.test(homeAdmin)&&/\.wrap,\.hero,\.grid,\.card/.test(homeAdmin));
  ok('admin polish: admgrid cards, table scrolls in container, responsive form',
@@ -789,8 +789,15 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  }
  // --- Phase 1 staging: two homepage paths, merchant page, pilot request ---
  const home1=await (await fetch(B+'/')).text();
- ok('homepage: two paths (order food / run a truck)',
-   /Order food/.test(home1)&&/Run a food truck/.test(home1)&&/for-trucks\.html/.test(home1));
+ ok('welcome home standalone: Find / I Run paths, no public tabs',
+   /Welcome to TruckHop/.test(home1)&&/Find a Food Truck/.test(home1)&&/I Run a Food Truck/.test(home1)
+   &&!/custBtn|opBtn|admBtn/.test(home1)&&!/id="trucks"/.test(home1.split('view===\'welcome\'')[0]));
+ const market=await fetch(B+'/find-a-food-truck');const marketHtml=await market.text();
+ ok('marketplace separate route /find-a-food-truck serves',market.status===200&&/Find a Food Truck/.test(marketHtml));
+ const opPage=await fetch(B+'/operator');
+ ok('operator own sign-in route /operator serves',opPage.status===200);
+ const admPage=await fetch(B+'/admin');
+ ok('founder admin own sign-in route /admin serves',admPage.status===200&&/Founder Admin sign in/.test(await admPage.text()));
  ok('homepage: staging banner, logo/colors preserved',
    /STAGING — Phase 1/.test(home1)&&/logo\.png/.test(home1)&&/#F04E23/.test(home1));
  const merch=await fetch(B+'/for-trucks.html');const merchHtml=await merch.text();
@@ -799,7 +806,7 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
    &&/Truck name/.test(merchHtml)&&/Mobile number or email/.test(merchHtml)
    &&/City \/ usual location/.test(merchHtml));
  ok('merchant page: operator sign-in + direct menu link preserved',
-   /view=operator/.test(merchHtml)&&/\/crab-trap/.test(merchHtml));
+   /\/operator/.test(merchHtml)&&/Request Pilot/.test(merchHtml)&&/Operator Sign In/.test(merchHtml)&&/\/crab-trap/.test(merchHtml));
  const merchClean=await fetch(B+'/for-trucks');
  ok('merchant clean route /for-trucks serves',merchClean.status===200);
  const pilotBad=await post('/api/pilot-requests',{truckName:'Fake Tacos'});

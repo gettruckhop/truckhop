@@ -1,7 +1,7 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>TruckHop for Trucks — Request a pilot</title>
+<title>I Run a Food Truck — TruckHop</title>
 <style>
 :root{--orange:#F04E23;--green:#2FA84F;--char:#22252A;--cream:#FFF8F0;--yellow:#FFC531}
 *{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:var(--cream);color:var(--char)}
@@ -30,14 +30,15 @@ footer{text-align:center;color:#777;padding:26px 16px 40px;font-size:14px;line-h
 <div class="staging">STAGING — Phase 1 preview · fake lead data only · no live charges, no merchant invites</div>
 <header><img src="/logo.png" alt="TruckHop logo"><div><div class="brand">Truck<span>Hop</span></div>
 <div class="tag">Order ahead. Skip the line.</div></div><div class="sp"></div>
-<a class="pill" href="/?view=customer">Order food</a>
-<a class="pill on" href="/for-trucks.html">For trucks</a>
-<a class="pill" href="/?view=operator">Operator sign in</a></header>
+<a class="pill" href="/">Home</a>
+<a class="pill" href="/find-a-food-truck">Find a Food Truck</a>
+<a class="pill on" href="/for-trucks">I Run a Food Truck</a>
+<a class="pill" href="/operator">Operator Sign In</a></header>
 
 <section class="hero"><div class="in">
-<h1>Your regulars order ahead.<br>You just cook.</h1>
+<h1>I Run a Food Truck</h1><p><b>Your regulars order ahead. You just cook.</b></p>
 <p>TruckHop gives your food truck its own ordering page, a kitchen screen that dings when orders land, and pickup texts in English and Spanish — without giving up 15–30% of every sale.</p>
-<a class="btn alt" href="#pilot">Request a pilot ↓</a>
+<a class="btn alt" href="#pilot">Request Pilot ↓</a> <a class="btn alt" href="/operator">Operator Sign In</a>
 </div></section>
 
 <main class="wrap">
@@ -60,7 +61,7 @@ footer{text-align:center;color:#777;padding:26px 16px 40px;font-size:14px;line-h
 </div>
 
 <section class="panel" id="pilot" style="margin-top:34px">
-<h2 style="margin-top:0">Request a pilot</h2>
+<h2 style="margin-top:0">Request Pilot</h2>
 <p>Three fields. That’s it. We’ll reach out to talk through your menu, hours, and a start date. Staging preview: use fake/test details only — nothing here sends an invite or charges anything.</p>
 <form id="pilotForm" novalidate>
 <label for="truckName">1 · Truck name</label>
@@ -75,7 +76,7 @@ footer{text-align:center;color:#777;padding:26px 16px 40px;font-size:14px;line-h
 </form></section>
 </main>
 <footer>TruckHop · gettruckhop.com · Staging Phase 1 · Sandbox payments — no real charges yet<br>
-<a href="/?view=customer">Order food</a> · <a href="/?view=operator">Operator sign in</a> ·
+<a href="/find-a-food-truck">Find a Food Truck</a> · <a href="/operator">Operator Sign In</a> · <a href="/admin">Founder Admin sign in</a> ·
 <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · support@gettruckhop.com</footer>
 <script>
 document.getElementById('pilotForm').addEventListener('submit',async e=>{

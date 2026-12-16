@@ -4,8 +4,10 @@ Branch: `staging-phase1` (local worktree `~/workspace/truckhop-staging-phase1`).
 **No production deploy, no merchant invites, no live charges.** Fake lead data only.
 
 ## What was built
-1. **Two homepage paths** (`public/index.html`): “Order food” (scrolls to the
-   existing marketplace) and “Run a food truck?” (→ merchant page). Existing
+1. **Standalone welcome home** (`/`): “Find a Food Truck” → separate marketplace
+   page `/find-a-food-truck`; “I Run a Food Truck” → merchant page `/for-trucks`
+   with Request Pilot + Operator Sign In (`/operator`). No Customer/Operator/Admin
+   tabs in public header; Founder Admin own sign-in at `/admin`. Existing
    logo and brand colors (#F04E23 / #2FA84F / #22252A / #FFF8F0 / #FFC531).
    EN/ES copy. Staging banner on every page.
 2. **Merchant page** (`public/for-trucks.html`, clean route `/for-trucks`):
