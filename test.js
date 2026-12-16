@@ -792,6 +792,8 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('welcome home standalone: Find / I Run paths, no public tabs',
    /Welcome to TruckHop/.test(home1)&&/Find a Food Truck/.test(home1)&&/I Run a Food Truck/.test(home1)
    &&!/custBtn|opBtn|admBtn/.test(home1)&&!/id="trucks"/.test(home1.split('view===\'welcome\'')[0]));
+ ok('welcome compact language same row Español/English no full-width bar',/body\.welcome \.topnav\{flex:none/.test(home1)&&/Español/.test(home1)&&/English/.test(home1));
+ ok('marketplace photo fallback branded placeholder',/photo-placeholder/.test(home1)&&/onerror/.test(home1));
  ok('welcome header polish: logo left, ES/EN right, nav links hidden on welcome only, cards link',
    /<header><img src="\/logo\.png"/.test(home1)&&/id="langBtn"/.test(home1)
    &&(home1.match(/class="pill navlink"/g)||[]).length===3

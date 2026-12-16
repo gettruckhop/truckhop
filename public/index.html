@@ -256,6 +256,7 @@ header .brandbox{min-width:0}
  header .sp{display:none}
  .topnav{flex:1 1 100%;order:3;gap:6px}
  .topnav .pill{flex:1;padding:7px 4px;font-size:13px;text-align:center;white-space:nowrap}
+ body.welcome header{flex-wrap:nowrap}body.welcome header .sp{display:block}body.welcome .topnav{flex:none;order:0;margin-left:auto}body.welcome #langBtn{flex:none;width:auto;padding:7px 12px}
  .hero{padding:24px 16px 20px}.hero h1{font-size:26px}
  .wrap{padding:14px 12px}
  .cattabs{top:108px}
@@ -304,11 +305,12 @@ header .brandbox{min-width:0}
  .admpanel{padding:16px 14px}
  .admform{grid-template-columns:1fr}
 }
+.photo-placeholder{display:flex;align-items:center;justify-content:center;height:100%;font-weight:900;color:#F04E23;background:#FFF8F0}
 </style></head><body>
 <div class="stagingbar">STAGING — Phase 1 preview · fake lead data only · no live charges</div>
 <header><img src="/logo.png" alt=""><div class="brandbox"><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div><nav class="topnav">
-<button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
+<button class="pill" id="langBtn" onclick="toggleLang()">Español</button>
 <a class="pill navlink" href="/" style="text-decoration:none">Home</a>
 <a class="pill navlink" href="/find-a-food-truck" style="text-decoration:none">Find a Food Truck</a>
 <a class="pill navlink" href="/for-trucks" style="text-decoration:none">I Run a Food Truck</a></nav></header>
@@ -414,7 +416,7 @@ function badge(tr){const st=truckStatus(tr);
 function render(){
  syncWakeLock(false);syncDingRepeat();
  document.body.classList.toggle('opmode',view==='operator'&&!!opSession);
- $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
+ $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'Español':'English';document.body.classList.toggle('welcome',view==='welcome');
  document.querySelectorAll('.navlink').forEach(a=>a.style.display=view==='welcome'?'none':'');
  renderMyOrderBar();
  if(view==='admin')return renderAdmin();
@@ -435,7 +437,7 @@ function render(){
  $('#app').innerHTML=`<div class="hero"><h1>${x('Find a Food Truck','Encuentra un food truck')}</h1><p>${t().herop}</p></div>
  <div class="wrap" id="trucks">
  <div class="grid">${trucks.map(tr=>`<div class="card" onclick="openTruck('${tr.id}')">
-  <div class="banner" style="background:${tr.color}22">${tr.img?`<img src="${tr.img}" alt="${tr.name}" loading="lazy">`:tr.emoji}</div><div class="b">
+  <div class="banner" style="background:${tr.color}22">${tr.img?`<img src="${tr.img}" alt="${tr.name}" loading="lazy" onerror="this.outerHTML=\'<div class=&quot;photo-placeholder&quot;>🚚 TruckHop</div>\'">`:tr.emoji}</div><div class="b">
   <div class="cuisine">${tr.cuisine}</div><h3>${tr.name}</h3>${badge(tr)}
   <div class="meta">${tr.reviews?`⭐ ${tr.rating} (${tr.reviews} ${t().reviews}) · `:''}${tr.cuisine}<br>${tr.desc}<br>📍 ${tr.location}<br>🕐 ${tr.hours}</div></div></div>`).join('')}</div>
  <div class="panel" style="margin-top:22px"><h3>${t().check}</h3>
