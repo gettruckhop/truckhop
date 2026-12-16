@@ -792,6 +792,12 @@ const post=(p,body,token)=>j(p,{method:'POST',headers:{'Content-Type':'applicati
  ok('welcome home standalone: Find / I Run paths, no public tabs',
    /Welcome to TruckHop/.test(home1)&&/Find a Food Truck/.test(home1)&&/I Run a Food Truck/.test(home1)
    &&!/custBtn|opBtn|admBtn/.test(home1)&&!/id="trucks"/.test(home1.split('view===\'welcome\'')[0]));
+ ok('welcome header polish: logo left, ES/EN right, nav links hidden on welcome only, cards link',
+   /<header><img src="\/logo\.png"/.test(home1)&&/id="langBtn"/.test(home1)
+   &&(home1.match(/class="pill navlink"/g)||[]).length===3
+   &&/querySelectorAll\('\.navlink'\)/.test(home1)&&/view==='welcome'\?'none':''/.test(home1)
+   &&/<a class="path" href="\/find-a-food-truck">/.test(home1)
+   &&/<a class="path truck" href="\/for-trucks">/.test(home1));
  const market=await fetch(B+'/find-a-food-truck');const marketHtml=await market.text();
  ok('marketplace separate route /find-a-food-truck serves',market.status===200&&/Find a Food Truck/.test(marketHtml));
  const opPage=await fetch(B+'/operator');

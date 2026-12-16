@@ -309,9 +309,9 @@ header .brandbox{min-width:0}
 <header><img src="/logo.png" alt=""><div class="brandbox"><div class="brand">Truck<span>Hop</span></div><div class="tag" id="tagline">Order ahead. Skip the line.</div></div>
 <div class="sp"></div><nav class="topnav">
 <button class="pill" id="langBtn" onclick="toggleLang()">ES</button>
-<a class="pill" href="/" style="text-decoration:none">Home</a>
-<a class="pill" href="/find-a-food-truck" style="text-decoration:none">Find a Food Truck</a>
-<a class="pill" href="/for-trucks" style="text-decoration:none">I Run a Food Truck</a></nav></header>
+<a class="pill navlink" href="/" style="text-decoration:none">Home</a>
+<a class="pill navlink" href="/find-a-food-truck" style="text-decoration:none">Find a Food Truck</a>
+<a class="pill navlink" href="/for-trucks" style="text-decoration:none">I Run a Food Truck</a></nav></header>
 <div id="myOrderBar"></div><div id="app"></div>
 <footer>TruckHop · gettruckhop.com · Build v4 · Staging Phase 1 · Sandbox payments — no real charges yet<br>0% commission on your sales. 1% only on prepaid in-app orders.<br>
 <a href="/privacy.html">Privacy Policy</a> · <a href="/terms.html">Terms of Service</a> · <a href="/admin">Founder Admin sign in</a> · support@gettruckhop.com</footer>
@@ -415,6 +415,7 @@ function render(){
  syncWakeLock(false);syncDingRepeat();
  document.body.classList.toggle('opmode',view==='operator'&&!!opSession);
  $('#tagline').textContent=t().tag;$('#langBtn').textContent=lang==='en'?'ES':'EN';
+ document.querySelectorAll('.navlink').forEach(a=>a.style.display=view==='welcome'?'none':'');
  renderMyOrderBar();
  if(view==='admin')return renderAdmin();
  if(view==='operator')return renderOp();
